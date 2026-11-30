@@ -2,7 +2,7 @@
 
 日期：2026-11-30
 范围：`oss/gamelobby/games/`（14 款）、`extra-games/`（2 款）、`marketplace/lightning-hand`（1 款）
-只改游戏自身 `index.html` / `game.json`；未改 `site/`、`D:\CodeSpace\GameLobby`、构建脚本。
+只改游戏自身 `index.html` / `game.json`；未改 `site/`、`../GameLobby`（旧版本地副本）、构建脚本。
 
 ## 方法与证据
 
@@ -135,4 +135,4 @@
 
 ## 注意
 
-按任务边界要求，本次**没有**同步 `E:\WorkSpace\money\site\games\`（线上副本）与离线盒产物；它们仍是修复前的版本，需要走原有发布流程重新生成。
+按任务边界要求，本次**没有**同步 `site/games/`（线上副本）与离线盒产物；它们仍是修复前的版本，需要走原有发布流程重新生成。
