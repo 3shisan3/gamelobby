@@ -1,0 +1,11 @@
+{
+  "id": "minesweeper",
+  "name": "扫雷",
+  "category": "益智",
+  "tags": ["益智", "经典", "推理", "单机"],
+  "desc": "经典扫雷玩法：首次点击必安全，推理排除所有地雷，挑战最快用时！",
+  "version": "1.0.0",
+  "author": "GameLobby",
+  "emoji": "💣",
+  "color": ["#f43f5e", "#9f1239"]
+}

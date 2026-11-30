@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>扫雷</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden}
+body{background:radial-gradient(1300px 900px at 50% -10%,#511228 0%,#2a0c17 55%,#16060c 100%);font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;color:#f1f5f9;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{position:relative;width:100%;height:100%;display:flex;flex-direction:column}
+#topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 16px;background:rgba(10,4,8,.55);border-bottom:1px solid rgba(244,63,94,.25)}
+.brand{font-size:20px;font-weight:800;letter-spacing:4px}
+.hud{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stat{background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.35);border-radius:10px;padding:6px 12px;font-weight:700;font-variant-numeric:tabular-nums;min-width:78px;text-align:center}
+.btn{display:inline-block;padding:8px 18px;border:none;border-radius:10px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#f43f5e,#9f1239);box-shadow:0 6px 16px rgba(244,63,94,.35);transition:transform .15s,box-shadow .15s;font-family:inherit}
+.btn:hover{transform:translateY(-1px);box-shadow:0 10px 20px rgba(244,63,94,.45)}
+.btn:active{transform:translateY(0)}
+.btn.mini{padding:6px 12px;font-size:14px;min-width:auto}
+.seg{display:inline-flex;background:rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.3);border-radius:10px;overflow:hidden}
+.seg .btn{border-radius:0;background:transparent;box-shadow:none;color:#cbd5e1}
+.seg .btn.active{background:linear-gradient(135deg,#f43f5e,#9f1239);color:#fff}
+.seg.big{margin:14px auto 4px}
+.seg.big .btn{padding:10px 16px;font-size:15px}
+#boardWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px}
+#board{display:grid;gap:3px;background:#8fa1b5;padding:10px;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.4);touch-action:none;-webkit-touch-callout:none}
+.cell{width:var(--cs);height:var(--cs);display:flex;align-items:center;justify-content:center;border-radius:4px;font-weight:800;font-size:calc(var(--cs)*.52);background:linear-gradient(180deg,#ffffff,#d7e0ec);box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(100,116,139,.35),0 1px 1px rgba(15,23,42,.2);cursor:pointer;position:relative;line-height:1}
+.cell:hover{filter:brightness(1.06)}
+.cell.revealed{background:#eef2f7;box-shadow:inset 0 0 0 1px rgba(148,163,184,.28);cursor:default}
+.cell.revealed:hover{filter:none}
+.cell.n1{color:#1565c0}
+.cell.n2{color:#2e7d32}
+.cell.n3{color:#d32f2f}
+.cell.n4{color:#303f9f}
+.cell.n5{color:#8d2f2f}
+.cell.n6{color:#00838f}
+.cell.n7{color:#1a1a1a}
+.cell.n8{color:#6e7681}
+.cell.shown-mine{background:#dbe3ee}
+.cell.boom{background:#ef4444;box-shadow:0 0 0 2px #fca5a5}
+.cell.wrongflag i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;color:#dc2626;font-size:calc(var(--cs)*.85);text-shadow:0 0 3px rgba(255,255,255,.9);pointer-events:none}
+.overlay{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(12,4,8,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.overlay.hidden{display:none}
+.panel{width:min(90%,470px);max-height:94%;overflow:auto;background:linear-gradient(165deg,rgba(64,12,28,.97),rgba(26,8,16,.97));border:1px solid rgba(244,63,94,.35);border-radius:18px;padding:26px 28px;text-align:center;color:#ffe4e6;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.panel h1{font-size:36px;letter-spacing:8px;margin-bottom:8px;font-weight:800}
+.panel h1 .ico{margin-right:8px}
+.gt{background:linear-gradient(90deg,#fda4af,#f43f5e,#fb923c);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
+.panel h2{font-size:26px;margin-bottom:8px;letter-spacing:4px}
+.rules{margin:14px 0 6px;text-align:left;font-size:14px;line-height:1.9;color:#fecdd3;list-style:none}
+.rules li{padding-left:20px;position:relative}
+.rules li::before{content:"";position:absolute;left:4px;top:12px;width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,#fb7185,#f43f5e)}
+.tip{font-size:12px;color:#fda4af;margin-top:10px;line-height:1.7}
+.score-line{font-size:16px;margin:10px 0 4px}
+.score-line b{color:#fda4af;font-size:22px}
+.badge{display:none;margin-left:8px;padding:3px 10px;border-radius:999px;background:linear-gradient(135deg,#fbbf24,#f97316);color:#1c1005;font-size:13px;font-weight:800;vertical-align:middle}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">💣 扫雷</div>
+    <div class="hud">
+      <span class="stat" id="mineStat">💣 10</span>
+      <span class="stat" id="timeStat">⏱ 0 秒</span>
+      <button class="btn mini" id="restartBtn">↻ 重开</button>
+      <span class="seg">
+        <button class="btn mini" id="easyBtn">初级</button>
+        <button class="btn mini" id="midBtn">中级</button>
+      </span>
+      <button class="btn mini" id="flagModeBtn">🚩 插旗：关</button>
+    </div>
+  </header>
+  <main id="boardWrap"><div id="board"></div></main>
+  <div class="overlay" id="menuOverlay">
+    <div class="panel">
+      <h1><span class="ico">💣</span><span class="gt">扫雷</span></h1>
+      <p class="tip">标出全部地雷即可获胜，数字表示周围 8 格的地雷数量</p>
+      <ul class="rules">
+        <li>左键点击翻开格子，空白处自动连锁展开</li>
+        <li>右键 或 长按 插旗 🚩，再操作一次可取消</li>
+        <li>触屏玩家可开启「插旗模式」，点按即插旗</li>
+        <li>首次点击必定安全；踩到地雷则本局结束</li>
+        <li>按 P 或 Esc 暂停，计时同步暂停</li>
+      </ul>
+      <div class="seg big">
+        <button class="btn active" id="menuEasy">初级 9×9 · 10雷</button>
+        <button class="btn" id="menuMid">中级 16×16 · 40雷</button>
+      </div>
+      <button class="btn" id="menuStart">开 始 游 戏</button>
+      <p class="tip" id="bestLine">最佳纪录：初级 暂无 · 中级 暂无</p>
+    </div>
+  </div>
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="panel">
+      <h2>⏸ 已暂停</h2>
+      <p class="score-line">计时已暂停，按 P / Esc 或点击「继续」返回</p>
+      <button class="btn" id="pauseResume">继 续</button>
+      <button class="btn" id="pauseRestart">重 开</button>
+      <button class="btn" id="pauseMenu">返回菜单</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="winOverlay">
+    <div class="panel">
+      <h2>🎉 排雷成功！</h2>
+      <p class="score-line">用时：<b id="winTime">0</b> 秒<span class="badge" id="newRecord">新纪录！</span></p>
+      <p class="score-line" id="winBest">历史最佳：暂无</p>
+      <button class="btn" id="winAgain">再来一局</button>
+      <button class="btn" id="winMenu">返回菜单</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="loseOverlay">
+    <div class="panel">
+      <h2>💥 踩到地雷！</h2>
+      <p class="score-line" id="loseTime">本局用时：0 秒</p>
+      <button class="btn" id="loseAgain">重新挑战</button>
+      <button class="btn" id="loseMenu">返回菜单</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+"use strict";
+var BEST_KEY="gl_minesweeper_best";
+var DIFF={easy:{cols:9,rows:9,mines:10},mid:{cols:16,rows:16,mines:40}};
+
+var boardEl=document.getElementById("board");
+var boardWrap=document.getElementById("boardWrap");
+var mineStat=document.getElementById("mineStat");
+var timeStat=document.getElementById("timeStat");
+var menuOverlay=document.getElementById("menuOverlay");
+var pauseOverlay=document.getElementById("pauseOverlay");
+var winOverlay=document.getElementById("winOverlay");
+var loseOverlay=document.getElementById("loseOverlay");
+var bestLine=document.getElementById("bestLine");
+var winTimeEl=document.getElementById("winTime");
+var winBestEl=document.getElementById("winBest");
+var newRecordEl=document.getElementById("newRecord");
+var loseTimeEl=document.getElementById("loseTime");
+var flagModeBtn=document.getElementById("flagModeBtn");
+var easyBtn=document.getElementById("easyBtn");
+var midBtn=document.getElementById("midBtn");
+var menuEasyBtn=document.getElementById("menuEasy");
+var menuMidBtn=document.getElementById("menuMid");
+
+function show(el){el.classList.remove("hidden");}
+function hide(el){el.classList.add("hidden");}
+function loadBest(){
+  try{
+    var v=JSON.parse(localStorage.getItem(BEST_KEY)||"{}");
+    if(v&&typeof v==="object"){return v;}
+  }catch(e){}
+  return {};
+}
+function saveBest(){try{localStorage.setItem(BEST_KEY,JSON.stringify(best));}catch(e){}}
+var best=loadBest();
+
+var diff="easy",cols=9,rows=9,mines=10;
+var menuDiff="easy";
+var cells=[],cellEls=[];
+var state="menu"; /* menu | playing | pause | over */
+var started=false,over=false;
+var flags=0,revealed=0;
+var elapsed=0,running=false,shownSec=-1;
+var flagMode=false;
+var suppressClick=false;
+var lpTimer=null;
+
+function fit(){
+  var aw=Math.max(120,boardWrap.clientWidth-20);
+  var ah=Math.max(120,boardWrap.clientHeight-20);
+  var cs=Math.floor(Math.min(aw/cols,ah/rows));
+  cs=Math.max(20,Math.min(48,cs));
+  boardEl.style.setProperty("--cs",cs+"px");
+  boardEl.style.gridTemplateColumns="repeat("+cols+","+cs+"px)";
+}
+function updateMineStat(){mineStat.textContent="💣 "+(mines-flags);}
+function bestText(){
+  var e=(typeof best.easy==="number")?best.easy+" 秒":"暂无";
+  var m=(typeof best.mid==="number")?best.mid+" 秒":"暂无";
+  return "最佳纪录：初级 "+e+" · 中级 "+m;
+}
+function syncHudDiff(){
+  easyBtn.classList.toggle("active",diff==="easy");
+  midBtn.classList.toggle("active",diff==="mid");
+}
+function syncMenuDiff(){
+  menuEasyBtn.classList.toggle("active",menuDiff==="easy");
+  menuMidBtn.classList.toggle("active",menuDiff==="mid");
+}
+
+function build(){
+  var d=DIFF[diff];
+  cols=d.cols;rows=d.rows;mines=d.mines;
+  cells=[];flags=0;revealed=0;
+  started=false;over=false;
+  elapsed=0;running=false;shownSec=-1;
+  var html="";
+  for(var i=0;i<cols*rows;i++){html+='<div class="cell" data-i="'+i+'"></div>';}
+  boardEl.innerHTML=html;
+  cellEls=[];
+  for(i=0;i<boardEl.children.length;i++){cellEls.push(boardEl.children[i]);}
+  for(i=0;i<cols*rows;i++){cells.push({mine:false,state:0,count:0,exploded:false,wrong:false});}
+  fit();
+  updateMineStat();
+  timeStat.textContent="⏱ 0 秒";
+}
+function neighbors(i){
+  var r=Math.floor(i/cols),c=i%cols,out=[];
+  for(var dr=-1;dr<=1;dr++){
+    for(var dc=-1;dc<=1;dc++){
+      if(dr===0&&dc===0){continue;}
+      var nr=r+dr,nc=c+dc;
+      if(nr>=0&&nr<rows&&nc>=0&&nc<cols){out.push(nr*cols+nc);}
+    }
+  }
+  return out;
+}
+function placeMines(safe){
+  var banned={};banned[safe]=1;
+  var ns=neighbors(safe),i;
+  for(i=0;i<ns.length;i++){banned[ns[i]]=1;}
+  var pool=[];
+  for(i=0;i<cols*rows;i++){if(!banned[i]){pool.push(i);}}
+  for(i=pool.length-1;i>0;i--){
+    var j=Math.floor(Math.random()*(i+1));
+    var t=pool[i];pool[i]=pool[j];pool[j]=t;
+  }
+  for(i=0;i<mines;i++){cells[pool[i]].mine=true;}
+  for(i=0;i<cols*rows;i++){
+    var n=0;
+    if(!cells[i].mine){
+      var nb=neighbors(i);
+      for(var k=0;k<nb.length;k++){if(cells[nb[k]].mine){n++;}}
+      cells[i].count=n;
+    }
+  }
+}
+function reveal(start){
+  var stack=[start];
+  while(stack.length){
+    var i=stack.pop();
+    var c=cells[i];
+    if(c.state!==0){continue;}
+    c.state=1;revealed++;
+    if(c.count===0){
+      var nb=neighbors(i);
+      for(var k=0;k<nb.length;k++){
+        if(cells[nb[k]].state===0){stack.push(nb[k]);}
+      }
+    }
+  }
+}
+function renderCell(i){
+  var el=cellEls[i];
+  var c=cells[i];
+  var cls="cell";
+  var txt="";
+  if(c.state===1){
+    cls+=" revealed";
+    if(c.mine){
+      cls+=c.exploded?" boom":" shown-mine";
+      txt="💣";
+    }else if(c.count>0){
+      cls+=" n"+c.count;
+      txt=String(c.count);
+    }
+  }else if(c.state===2){
+    if(c.wrong){cls+=" wrongflag";txt='🚩<i class="x">✖</i>';}
+    else{txt="🚩";}
+  }
+  el.className=cls;
+  el.innerHTML=txt;
+}
+function render(){for(var i=0;i<cells.length;i++){renderCell(i);}}
+function toggleFlag(i){
+  if(state!=="playing"||over){return;}
+  var c=cells[i];
+  if(c.state===1){return;}
+  if(c.state===0){c.state=2;flags++;}
+  else{c.state=0;flags--;}
+  updateMineStat();
+  renderCell(i);
+}
+function handleAction(i){
+  if(state!=="playing"||over){return;}
+  if(flagMode){toggleFlag(i);return;}
+  var c=cells[i];
+  if(c.state!==0){return;}
+  if(!started){
+    started=true;
+    placeMines(i);
+    running=true;
+  }
+  if(c.mine){doLose(i);return;}
+  reveal(i);
+  render();
+  checkWin();
+}
+function checkWin(){
+  if(revealed===cols*rows-mines){
+    over=true;running=false;
+    var i;
+    for(i=0;i<cells.length;i++){
+      if(cells[i].mine&&cells[i].state!==2){cells[i].state=2;flags++;}
+    }
+    updateMineStat();
+    render();
+    var sec=Math.floor(elapsed);
+    var prev=best[diff];
+    var isRecord=(typeof prev!=="number")||sec<prev;
+    if(isRecord){best[diff]=sec;saveBest();}
+    winTimeEl.textContent=sec;
+    newRecordEl.style.display=isRecord?"inline-block":"none";
+    winBestEl.textContent="历史最佳："+best[diff]+" 秒";
+    setTimeout(function(){show(winOverlay);},350);
+  }
+}
+function doLose(i){
+  over=true;running=false;
+  cells[i].state=1;cells[i].exploded=true;
+  for(var k=0;k<cells.length;k++){
+    var c=cells[k];
+    if(c.mine&&c.state!==2&&k!==i){c.state=1;}
+    if(!c.mine&&c.state===2){c.wrong=true;}
+  }
+  render();
+  loseTimeEl.textContent="本局用时："+Math.floor(elapsed)+" 秒";
+  setTimeout(function(){show(loseOverlay);},600);
+}
+function startGame(){
+  diff=menuDiff;
+  syncHudDiff();
+  build();
+  state="playing";
+  hide(menuOverlay);hide(pauseOverlay);hide(winOverlay);hide(loseOverlay);
+}
+function restart(){
+  build();
+  state="playing";
+  hide(menuOverlay);hide(pauseOverlay);hide(winOverlay);hide(loseOverlay);
+}
+function goMenu(){
+  build();
+  state="menu";
+  hide(pauseOverlay);hide(winOverlay);hide(loseOverlay);
+  bestLine.textContent=bestText();
+  show(menuOverlay);
+}
+function togglePause(){
+  if(state==="playing"&&!over){state="pause";show(pauseOverlay);}
+  else if(state==="pause"){state="playing";hide(pauseOverlay);}
+}
+
+boardEl.addEventListener("click",function(e){
+  var t=e.target.closest(".cell");
+  if(!t){return;}
+  if(suppressClick){suppressClick=false;return;}
+  handleAction(parseInt(t.dataset.i,10));
+});
+boardEl.addEventListener("contextmenu",function(e){
+  e.preventDefault();
+  if(suppressClick){return;}
+  var t=e.target.closest(".cell");
+  if(!t){return;}
+  toggleFlag(parseInt(t.dataset.i,10));
+});
+boardEl.addEventListener("touchstart",function(e){
+  if(e.touches.length!==1){return;}
+  var t=e.target.closest(".cell");
+  if(!t){return;}
+  var idx=parseInt(t.dataset.i,10);
+  suppressClick=false;
+  if(lpTimer){clearTimeout(lpTimer);}
+  lpTimer=setTimeout(function(){
+    lpTimer=null;
+    suppressClick=true;
+    toggleFlag(idx);
+  },300);
+},{passive:true});
+boardEl.addEventListener("touchmove",function(){if(lpTimer){clearTimeout(lpTimer);lpTimer=null;}},{passive:true});
+boardEl.addEventListener("touchend",function(){if(lpTimer){clearTimeout(lpTimer);lpTimer=null;}},{passive:true});
+boardEl.addEventListener("touchcancel",function(){if(lpTimer){clearTimeout(lpTimer);lpTimer=null;}},{passive:true});
+
+document.addEventListener("keydown",function(e){
+  if(e.key==="p"||e.key==="P"||e.key==="Escape"){togglePause();}
+  else if((e.key===" "||e.key==="Enter")&&state==="menu"){
+    e.preventDefault();
+    startGame();
+  }
+});
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden&&state==="playing"){togglePause();}
+});
+window.addEventListener("resize",fit);
+
+document.getElementById("menuStart").addEventListener("click",startGame);
+menuEasyBtn.addEventListener("click",function(){menuDiff="easy";syncMenuDiff();});
+menuMidBtn.addEventListener("click",function(){menuDiff="mid";syncMenuDiff();});
+document.getElementById("restartBtn").addEventListener("click",restart);
+easyBtn.addEventListener("click",function(){menuDiff="easy";startGame();});
+midBtn.addEventListener("click",function(){menuDiff="mid";startGame();});
+flagModeBtn.addEventListener("click",function(){
+  flagMode=!flagMode;
+  flagModeBtn.textContent=flagMode?"🚩 插旗：开":"🚩 插旗：关";
+});
+document.getElementById("pauseResume").addEventListener("click",togglePause);
+document.getElementById("pauseRestart").addEventListener("click",restart);
+document.getElementById("pauseMenu").addEventListener("click",goMenu);
+document.getElementById("winAgain").addEventListener("click",restart);
+document.getElementById("winMenu").addEventListener("click",goMenu);
+document.getElementById("loseAgain").addEventListener("click",restart);
+document.getElementById("loseMenu").addEventListener("click",goMenu);
+
+var lastT=performance.now();
+function frame(t){
+  requestAnimationFrame(frame);
+  var dt=(t-lastT)/1000;
+  lastT=t;
+  if(!(dt>0)||dt>0.5){dt=0;}
+  if(state==="playing"&&running&&!over){
+    elapsed+=dt;
+    var s=Math.floor(elapsed);
+    if(s!==shownSec){shownSec=s;timeStat.textContent="⏱ "+s+" 秒";}
+  }
+}
+
+syncHudDiff();
+syncMenuDiff();
+bestLine.textContent=bestText();
+build();
+state="menu";
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

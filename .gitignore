@@ -1,0 +1,18 @@
+# ---- 运行时生成的本地状态（首次启动自动重建）----
+data/
+
+# ---- 日志与临时文件 ----
+*.log
+hotload-probe*
+upload-test*.zip
+
+# ---- 系统与编辑器 ----
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
+
+# ---- Node（本项目零依赖，以防万一）----
+node_modules/
+npm-debug.log*

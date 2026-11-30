@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameLobby · 21 款单文件小游戏</title>
+<meta name="description" content="本地小游戏大厅：21 款单文件 HTML 小游戏，纯静态、断网可玩、无需安装。">
+<meta property="og:title" content="GameLobby · 21 款单文件小游戏">
+<meta property="og:description" content="纯静态小游戏大厅，21 款游戏断网可玩。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+<style>
+:root{
+  --bg:#0a0e17; --card:#151c2c; --card2:#1a2336; --line:#243049;
+  --txt:#e8ecf6; --muted:#8b96ad; --accent:#6d7dff; --accent2:#41c4ff;
+  --ok:#34d399; --warn:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{
+  font-family:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  background:
+    radial-gradient(1200px 600px at 80% -10%,rgba(109,125,255,.16),transparent 60%),
+    radial-gradient(900px 500px at -10% 25%,rgba(65,196,255,.10),transparent 55%),
+    var(--bg);
+  color:var(--txt);
+}
+button,input{font-family:inherit}
+::selection{background:rgba(109,125,255,.35)}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 28px;background:rgba(10,14,23,.82);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{font-size:30px;filter:drop-shadow(0 0 10px rgba(109,125,255,.8))}
+.brand h1{font-size:20px;letter-spacing:1px}
+.brand p{font-size:11px;color:var(--muted)}
+.search-wrap{flex:1;min-width:200px;max-width:460px}
+.search-wrap input{
+  width:100%;padding:9px 16px;background:var(--card);color:var(--txt);
+  border:1px solid var(--line);border-radius:999px;outline:none;font-size:14px;
+  transition:border-color .2s,box-shadow .2s;
+}
+.search-wrap input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(109,125,255,.18)}
+.top-actions{display:flex;gap:10px;margin-left:auto}
+
+.btn{
+  border:none;cursor:pointer;user-select:none;padding:9px 16px;border-radius:10px;
+  font-size:13px;font-weight:600;color:var(--txt);white-space:nowrap;
+  transition:transform .15s,box-shadow .2s,opacity .2s;
+  background:var(--card2);text-decoration:none;display:inline-block;
+}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 4px 14px rgba(109,125,255,.35)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.btn.ghost:hover{color:var(--txt);border-color:var(--accent)}
+.btn.ghost.on{background:rgba(251,191,36,.14);border-color:var(--warn);color:var(--warn)}
+.btn.play{background:linear-gradient(135deg,#22c55e,#0ea5e9);box-shadow:0 4px 14px rgba(34,197,94,.3)}
+.btn.play:hover{box-shadow:0 6px 18px rgba(34,197,94,.45)}
+
+/* ---------- 最近玩过 ---------- */
+.recent{padding:18px 28px 0}
+.recent h2{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px;letter-spacing:.5px}
+.recent-row{display:flex;gap:10px;flex-wrap:wrap}
+.recent-item{
+  display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;cursor:pointer;
+  background:var(--card);border:1px solid var(--line);border-radius:999px;
+  font-size:13px;transition:border-color .2s,transform .15s;
+}
+.recent-item:hover{border-color:var(--accent);transform:translateY(-2px)}
+.recent-item .e{font-size:18px}
+
+/* ---------- 分类 ---------- */
+.chips{display:flex;gap:10px;flex-wrap:wrap;padding:18px 28px 0}
+.chip{
+  padding:7px 16px;border-radius:999px;cursor:pointer;
+  background:var(--card);border:1px solid var(--line);color:var(--muted);
+  font-size:13px;transition:all .2s;
+}
+.chip b{color:inherit;margin-left:4px;opacity:.7}
+.chip:hover{color:var(--txt);border-color:var(--accent)}
+.chip.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(109,125,255,.35)}
+.stats{padding:12px 30px 0;font-size:13px;color:var(--muted)}
+.stats b{color:var(--txt)}
+
+/* ---------- 网格 ---------- */
+.grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:18px;padding:16px 28px 30px;
+}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+  display:flex;flex-direction:column;cursor:pointer;
+  transition:transform .2s,box-shadow .25s,border-color .2s;
+}
+.card:hover{transform:translateY(-4px);border-color:rgba(109,125,255,.5);box-shadow:0 14px 30px rgba(0,0,0,.45),0 0 0 1px rgba(109,125,255,.25)}
+.cover{position:relative;height:148px;display:flex;align-items:center;justify-content:center}
+.cover::after{content:"";position:absolute;inset:0;background:radial-gradient(360px 140px at 50% -20%,rgba(255,255,255,.22),transparent 65%)}
+.cover .emoji{font-size:58px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4));transition:transform .25s}
+.card:hover .cover .emoji{transform:scale(1.12) rotate(-3deg)}
+.badge{
+  position:absolute;top:10px;right:10px;z-index:2;padding:3px 10px;font-size:11px;
+  border-radius:999px;background:rgba(0,0,0,.45);color:rgba(255,255,255,.92);backdrop-filter:blur(4px);
+}
+.star{
+  position:absolute;top:8px;left:8px;z-index:3;width:32px;height:32px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.38);color:rgba(255,255,255,.65);
+  font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .2s;backdrop-filter:blur(4px);
+}
+.star:hover{color:var(--warn);border-color:var(--warn);transform:scale(1.08)}
+.star.on{color:var(--warn);border-color:rgba(251,191,36,.85);background:rgba(251,191,36,.18)}
+.info{padding:13px 15px 15px;display:flex;flex-direction:column;flex:1}
+.trow{display:flex;align-items:center;gap:8px}
+.trow h3{font-size:16px;flex:1}
+.cat{padding:2px 9px;font-size:11px;border-radius:999px;background:var(--card2);color:var(--accent2);border:1px solid var(--line);white-space:nowrap}
+.desc{
+  margin-top:6px;font-size:12.5px;line-height:1.55;color:var(--muted);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:40px;
+}
+.actions{margin-top:12px;display:flex;gap:8px;align-items:center}
+.actions .btn{padding:8px 15px;font-size:12.5px}
+.muted{color:var(--muted);font-size:12px}
+.empty{grid-column:1/-1;text-align:center;padding:70px 20px;color:var(--muted)}
+.empty-icon{font-size:56px;margin-bottom:10px}
+.empty h2{color:var(--txt);margin-bottom:8px;font-size:19px}
+
+/* ---------- 页脚 ---------- */
+.footer{text-align:center;padding:26px 16px 34px;color:var(--muted);font-size:12px;line-height:1.9}
+.footer a{color:var(--accent2);text-decoration:none}
+.footer a:hover{text-decoration:underline}
+
+@media (max-width:720px){
+  .topbar{padding:12px 16px}
+  .recent,.chips,.stats{padding-left:16px;padding-right:16px}
+  .grid{padding:14px 16px 26px;grid-template-columns:1fr 1fr;gap:12px}
+  .cover{height:112px}
+  .cover .emoji{font-size:42px}
+  .desc{-webkit-line-clamp:2}
+  .brand p{display:none}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🎮</span>
+    <div><h1>GameLobby</h1><p>21 款单文件小游戏 · 纯静态</p></div>
+  </div>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="搜索游戏名称 / 标签…" autocomplete="off" aria-label="搜索游戏">
+  </div>
+  <div class="top-actions">
+    <button class="btn ghost" id="btnFav" title="只看收藏">⭐ 收藏</button>
+    <button class="btn ghost" id="btnRandom" title="随机来一款">🎲 随机</button>
+  </div>
+</header>
+
+<section class="recent" id="recentWrap" hidden>
+  <h2>最近玩过</h2>
+  <div class="recent-row" id="recentRow"></div>
+</section>
+
+<nav class="chips" id="chips" aria-label="游戏分类"></nav>
+<div class="stats" id="stats"></div>
+
+<main>
+  <section class="grid" id="grid" aria-live="polite"></section>
+</main>
+
+<footer class="footer">
+  <div>GameLobby · MIT 开源 · 全部游戏永久免费</div>
+  <div>
+    <a href="https://github.com/3shisan3/gamelobby">GitHub 源码</a> ·
+    <a href="https://sszc.space/buy/">离线游戏盒 / 造游脚手架</a> ·
+    <a href="https://github.com/3shisan3/gamelobby/blob/main/docs/%E5%A6%82%E4%BD%95%E5%86%99%E4%B8%80%E4%B8%AA%E5%B0%8F%E6%B8%B8%E6%88%8F.md">如何写一个小游戏</a>
+  </div>
+</footer>
+
+<script>
+/* 游戏清单：由各 games/<id>/game.json 汇总内联，
+   直接双击 index.html 打开也能工作（不走网络请求）。 */
+const GAMES = [
+  {
+    "id": "2048",
+    "name": "2048",
+    "category": "益智",
+    "tags": [
+      "数字",
+      "合并",
+      "经典",
+      "益智"
+    ],
+    "desc": "滑动合并相同数字方块，冲击 2048，休闲益智经典之作。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🔢",
+    "color": [
+      "#f59e0b",
+      "#ef4444"
+    ]
+  },
+  {
+    "id": "chess",
+    "name": "国际象棋",
+    "category": "棋类",
+    "tags": [
+      "棋类",
+      "国际规则",
+      "人机",
+      "双人"
+    ],
+    "desc": "标准国际象棋：易位吃过路兵升变将死逼和全判定，两层贪心AI。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "♞",
+    "color": [
+      "#57534e",
+      "#1c1917"
+    ]
+  },
+  {
+    "id": "gate-runner",
+    "name": "选门大作战",
+    "category": "广告小游戏",
+    "tags": [
+      "广告同款",
+      "跑酷",
+      "选门"
+    ],
+    "desc": "领小人冲门变强，Boss战弹幕对轰，广告里的玩法真的能玩！",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🚪",
+    "color": [
+      "#f59e0b",
+      "#ef4444"
+    ]
+  },
+  {
+    "id": "gomoku",
+    "name": "五子棋",
+    "category": "棋类",
+    "tags": [
+      "棋类",
+      "五连",
+      "人机",
+      "双人"
+    ],
+    "desc": "15路木纹棋盘五子棋，启发式评分AI攻防兼顾，五连高亮可悔棋。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "⚫",
+    "color": [
+      "#d97706",
+      "#92400e"
+    ]
+  },
+  {
+    "id": "home-repair",
+    "name": "修房大师",
+    "category": "广告小游戏",
+    "tags": [
+      "广告同款",
+      "解谜",
+      "装修"
+    ],
+    "desc": "三选一选对工具修好全屋破损，从毛坯房逆袭装成豪宅！",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🔧",
+    "color": [
+      "#f59e0b",
+      "#059669"
+    ]
+  },
+  {
+    "id": "jump-jump",
+    "name": "蓄力跳跳",
+    "category": "休闲",
+    "tags": [
+      "蓄力",
+      "跳跃",
+      "反应",
+      "连击",
+      "高分"
+    ],
+    "desc": "按住蓄力、松开起跳，跳向下一个平台；落在中心触发完美连击，掉落即结束。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🦘",
+    "color": [
+      "#fbbf24",
+      "#7c3aed"
+    ]
+  },
+  {
+    "id": "match3",
+    "name": "消消乐",
+    "category": "休闲",
+    "tags": [
+      "三消",
+      "连锁",
+      "消除",
+      "休闲",
+      "高分"
+    ],
+    "desc": "8×8 三消棋盘，25 步冲击 1000 分，连锁消除倍率叠加，死局自动洗牌。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🍬",
+    "color": [
+      "#e879f9",
+      "#8b5cf6"
+    ]
+  },
+  {
+    "id": "memory",
+    "name": "记忆翻牌",
+    "category": "益智",
+    "tags": [
+      "记忆",
+      "翻牌",
+      "配对",
+      "休闲"
+    ],
+    "desc": "翻开卡片寻找成对 emoji，用最少步数点亮三星通关。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🃏",
+    "color": [
+      "#ec4899",
+      "#8b5cf6"
+    ]
+  },
+  {
+    "id": "pull-pin",
+    "name": "拉环救援",
+    "category": "广告小游戏",
+    "tags": [
+      "广告同款",
+      "解谜",
+      "拉环"
+    ],
+    "desc": "点击拉环，引水导浆化石护体，助金币落进英雄怀中！",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🧷",
+    "color": [
+      "#f97316",
+      "#b91c1c"
+    ]
+  },
+  {
+    "id": "reversi",
+    "name": "黑白棋",
+    "category": "棋类",
+    "tags": [
+      "棋类",
+      "双人",
+      "经典"
+    ],
+    "desc": "经典黑白棋（奥赛罗），夹住对方棋子即翻转，以子多者胜。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "⚫",
+    "color": [
+      "#2e7d4f",
+      "#4caf78"
+    ]
+  },
+  {
+    "id": "snake",
+    "name": "贪吃蛇",
+    "category": "休闲",
+    "tags": [
+      "街机",
+      "经典",
+      "反应",
+      "单机"
+    ],
+    "desc": "控制小蛇吃食物成长加速，撞墙或撞到自己即结束。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🐍",
+    "color": [
+      "#22c55e",
+      "#0ea5e9"
+    ]
+  },
+  {
+    "id": "solitaire",
+    "name": "纸牌接龙",
+    "category": "休闲",
+    "tags": [
+      "纸牌",
+      "接龙",
+      "克朗代克",
+      "经典",
+      "单机"
+    ],
+    "desc": "经典克朗代克纸牌：红黑交替叠放、四堆基础牌收满即通关，支持撤销、提示与自动收牌。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "♠️",
+    "color": [
+      "#34d399",
+      "#065f46"
+    ]
+  },
+  {
+    "id": "sudoku",
+    "name": "数独",
+    "category": "益智",
+    "tags": [
+      "数独",
+      "逻辑",
+      "推理",
+      "九宫格",
+      "单机"
+    ],
+    "desc": "即时生成且唯一解的标准数独，三档难度、笔记模式、提示与计时，纯逻辑烧脑。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🧩",
+    "color": [
+      "#38bdf8",
+      "#1d4ed8"
+    ]
+  },
+  {
+    "id": "tetris",
+    "name": "俄罗斯方块",
+    "category": "益智",
+    "tags": [
+      "方块",
+      "消除",
+      "经典",
+      "挑战"
+    ],
+    "desc": "经典七种四格方块，旋转消行得分，支持暂存与幽灵投影。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🧱",
+    "color": [
+      "#6366f1",
+      "#a855f7"
+    ]
+  },
+  {
+    "id": "thunder",
+    "name": "雷霆战机",
+    "category": "射击",
+    "tags": [
+      "竖版射击",
+      "弹幕",
+      "BOSS战",
+      "街机",
+      "高分挑战"
+    ],
+    "desc": "竖版弹幕射击：升级火力、躲避弹雨、释放炸弹，每5波迎战BOSS冲击最高分！",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🚀",
+    "color": [
+      "#38bdf8",
+      "#4f46e5"
+    ]
+  },
+  {
+    "id": "traffic-run",
+    "name": "马路杀手",
+    "category": "广告小游戏",
+    "tags": [
+      "广告同款",
+      "时机",
+      "过马路"
+    ],
+    "desc": "按住小车冲过史上最堵车流，收金币、闯12关，撞车即死！",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🚗",
+    "color": [
+      "#0ea5e9",
+      "#1e3a8a"
+    ]
+  },
+  {
+    "id": "whack-mole",
+    "name": "欢乐打地鼠",
+    "category": "休闲",
+    "tags": [
+      "打地鼠",
+      "手速",
+      "计时",
+      "解压"
+    ],
+    "desc": "30 秒疯狂敲地鼠，躲开炸弹，连击越快分越高！",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🔨",
+    "color": [
+      "#84cc16",
+      "#16a34a"
+    ]
+  },
+  {
+    "id": "xiangqi",
+    "name": "中国象棋",
+    "category": "棋类",
+    "tags": [
+      "棋类",
+      "楚河汉界",
+      "人机",
+      "双人"
+    ],
+    "desc": "完整规则中国象棋：蹩马腿塞相眼炮打隔将帅不照面，两层minimax AI。",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🀄",
+    "color": [
+      "#b91c1c",
+      "#7c2d12"
+    ]
+  },
+  {
+    "id": "breakout",
+    "name": "打砖块",
+    "category": "休闲",
+    "tags": [
+      "休闲",
+      "街机",
+      "道具",
+      "关卡"
+    ],
+    "desc": "操控挡板弹击小球，击碎彩色砖块，收集道具，闯过一关又一关！",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "🎯",
+    "color": [
+      "#0ea5e9",
+      "#6366f1"
+    ]
+  },
+  {
+    "id": "minesweeper",
+    "name": "扫雷",
+    "category": "益智",
+    "tags": [
+      "益智",
+      "经典",
+      "推理",
+      "单机"
+    ],
+    "desc": "经典扫雷玩法：首次点击必安全，推理排除所有地雷，挑战最快用时！",
+    "version": "1.0.0",
+    "author": "GameLobby",
+    "emoji": "💣",
+    "color": [
+      "#f43f5e",
+      "#9f1239"
+    ]
+  },
+  {
+    "id": "lightning-hand",
+    "name": "闪电手",
+    "category": "休闲",
+    "tags": [
+      "反应",
+      "第三方示例",
+      "点击"
+    ],
+    "desc": "第三方开发者示例游戏：30 秒内点爆能量球，连击加成。",
+    "version": "1.0.0",
+    "author": "第三方开发者示例",
+    "emoji": "⚡",
+    "color": [
+      "#22d3ee",
+      "#6366f1"
+    ]
+  }
+];
+
+const FAV_KEY = 'gl_favs';
+const RECENT_KEY = 'gl_recent';
+const RECENT_MAX = 8;
+
+const $ = (s) => document.querySelector(s);
+const state = { q: '', cat: '全部', favOnly: false };
+
+function readJSON(key, fallback) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    return v == null ? fallback : v;
+  } catch (e) { return fallback; }
+}
+function writeJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+
+let favs = readJSON(FAV_KEY, []).filter((id) => GAMES.some((g) => g.id === id));
+let recent = readJSON(RECENT_KEY, []).filter((id) => GAMES.some((g) => g.id === id));
+
+const byId = new Map(GAMES.map((g) => [g.id, g]));
+
+function saveFavs() { writeJSON(FAV_KEY, favs); }
+function saveRecent() { writeJSON(RECENT_KEY, recent); }
+
+function play(id) {
+  const game = byId.get(id);
+  if (!game) return;
+  recent = [id].concat(recent.filter((x) => x !== id)).slice(0, RECENT_MAX);
+  saveRecent();
+  location.href = 'games/' + encodeURIComponent(id) + '/index.html';
+}
+
+function toggleFav(id, ev) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  favs = favs.includes(id) ? favs.filter((x) => x !== id) : favs.concat(id);
+  saveFavs();
+  render();
+}
+
+function matches(game) {
+  if (state.favOnly && !favs.includes(game.id)) return false;
+  if (state.cat !== '全部' && game.category !== state.cat) return false;
+  const q = state.q.trim().toLowerCase();
+  if (!q) return true;
+  const hay = [game.name, game.category, game.desc, (game.tags || []).join(' ')]
+    .join(' ').toLowerCase();
+  return hay.includes(q);
+}
+
+function cardEl(game) {
+  const el = document.createElement('article');
+  el.className = 'card';
+  el.tabIndex = 0;
+  el.setAttribute('role', 'link');
+  el.setAttribute('aria-label', '开始玩 ' + game.name);
+
+  const fav = favs.includes(game.id);
+  const c0 = (game.color && game.color[0]) || '#6d7dff';
+  const c1 = (game.color && game.color[1]) || '#41c4ff';
+
+  el.innerHTML =
+    '<div class="cover" style="background:linear-gradient(135deg,' + c0 + ',' + c1 + ')">' +
+      '<button class="star' + (fav ? ' on' : '') + '" title="' + (fav ? '取消收藏' : '加入收藏') + '" ' +
+        'aria-label="' + (fav ? '取消收藏' : '加入收藏') + '">' + (fav ? '★' : '☆') + '</button>' +
+      '<span class="badge">' + game.category + '</span>' +
+      '<span class="emoji">' + (game.emoji || '🎮') + '</span>' +
+    '</div>' +
+    '<div class="info">' +
+      '<div class="trow"><h3></h3><span class="cat"></span></div>' +
+      '<p class="desc"></p>' +
+      '<div class="actions"><button class="btn play">▶ 开始游戏</button>' +
+        '<span class="muted">v' + (game.version || '1.0.0') + '</span></div>' +
+    '</div>';
+
+  el.querySelector('h3').textContent = game.name;
+  el.querySelector('.cat').textContent = game.category;
+  el.querySelector('.desc').textContent = game.desc || '';
+  el.querySelector('.star').addEventListener('click', (ev) => toggleFav(game.id, ev));
+  el.querySelector('.play').addEventListener('click', (ev) => { ev.stopPropagation(); play(game.id); });
+  el.addEventListener('click', () => play(game.id));
+  el.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); play(game.id); }
+  });
+  return el;
+}
+
+function renderChips() {
+  const counts = new Map();
+  GAMES.forEach((g) => counts.set(g.category, (counts.get(g.category) || 0) + 1));
+  const cats = ['全部'].concat(Array.from(counts.keys()).sort((a, b) => counts.get(b) - counts.get(a)));
+
+  const nav = $('#chips');
+  nav.innerHTML = '';
+  cats.forEach((cat) => {
+    const n = cat === '全部' ? GAMES.length : counts.get(cat);
+    const b = document.createElement('button');
+    b.className = 'chip' + (state.cat === cat ? ' on' : '');
+    b.innerHTML = cat + '<b>' + n + '</b>';
+    b.addEventListener('click', () => { state.cat = cat; render(); });
+    nav.appendChild(b);
+  });
+}
+
+function renderRecent() {
+  const wrap = $('#recentWrap');
+  if (!recent.length) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const row = $('#recentRow');
+  row.innerHTML = '';
+  recent.forEach((id) => {
+    const g = byId.get(id);
+    if (!g) return;
+    const item = document.createElement('div');
+    item.className = 'recent-item';
+    item.innerHTML = '<span class="e">' + (g.emoji || '🎮') + '</span><span></span>';
+    item.lastElementChild.textContent = g.name;
+    item.addEventListener('click', () => play(id));
+    row.appendChild(item);
+  });
+}
+
+function render() {
+  renderRecent();
+  renderChips();
+
+  const list = GAMES.filter(matches).sort((a, b) => {
+    const fa = favs.includes(a.id) ? 0 : 1;
+    const fb = favs.includes(b.id) ? 0 : 1;
+    if (fa !== fb) return fa - fb;
+    return a.name.localeCompare(b.name, 'zh-CN');
+  });
+
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  if (!list.length) {
+    const div = document.createElement('div');
+    div.className = 'empty';
+    div.innerHTML = '<div class="empty-icon">🕹️</div><h2>没有匹配的游戏</h2>' +
+      '<p>换个关键词，或点「全部」看看 21 款游戏。</p>';
+    grid.appendChild(div);
+  } else {
+    list.forEach((g) => grid.appendChild(cardEl(g)));
+  }
+
+  $('#stats').innerHTML = '共 <b>' + GAMES.length + '</b> 款 · 当前显示 <b>' + list.length +
+    '</b> 款 · 收藏 <b>' + favs.length + '</b> 款';
+  $('#btnFav').classList.toggle('on', state.favOnly);
+}
+
+$('#search').addEventListener('input', (ev) => {
+  state.q = ev.target.value;
+  render();
+});
+$('#btnFav').addEventListener('click', () => {
+  state.favOnly = !state.favOnly;
+  if (state.favOnly) state.cat = '全部';
+  render();
+});
+$('#btnRandom').addEventListener('click', () => {
+  const pool = GAMES.filter(matches);
+  const pick = (pool.length ? pool : GAMES)[Math.floor(Math.random() * (pool.length ? pool.length : GAMES.length))];
+  if (pick) play(pick.id);
+});
+
+render();
+</script>
+</body>
+</html>

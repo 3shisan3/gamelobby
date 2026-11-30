@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b0f1e">
+<title>选门大作战 · 广告同款小游戏</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body {
+    font-family:"PingFang SC","Microsoft YaHei","HarmonyOS Sans SC","Segoe UI",system-ui,-apple-system,sans-serif;
+    background:#0b0f1e; color:#f8fafc; overflow:hidden;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+  #cv { position:fixed; inset:0; display:block; touch-action:none; cursor:pointer; }
+
+  /* 顶部滚动广告条 */
+  #adbar { position:fixed; top:0; left:0; right:0; height:30px; overflow:hidden; z-index:30;
+    background:linear-gradient(90deg,#f59e0b,#ef4444,#f59e0b); box-shadow:0 2px 10px rgba(0,0,0,.45); }
+  #adbar .marq { display:inline-flex; white-space:nowrap; font-size:13px; font-weight:700; color:#fff;
+    line-height:30px; letter-spacing:1px; text-shadow:0 1px 2px rgba(0,0,0,.35); animation:marq 18s linear infinite; }
+  #adbar .marq span { padding:0 26px; }
+  @keyframes marq { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+
+  /* HUD */
+  #hud { position:fixed; top:38px; left:0; right:0; display:flex; justify-content:center; align-items:stretch;
+    gap:8px; flex-wrap:wrap; z-index:20; pointer-events:none; padding:0 8px; }
+  #hud.off { display:none; }
+  .hbox { min-width:64px; text-align:center; padding:5px 10px 4px; border-radius:12px;
+    background:rgba(15,23,42,.72); border:1px solid rgba(148,163,184,.35);
+    box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  .hl { display:block; font-size:10px; letter-spacing:2px; color:#fbbf24; }
+  .hv { display:block; font-size:17px; font-weight:800; font-variant-numeric:tabular-nums; color:#f8fafc; }
+  .hbtn { pointer-events:auto; appearance:none; border:1px solid rgba(148,163,184,.4); background:rgba(15,23,42,.72);
+    color:#f8fafc; font-size:16px; border-radius:12px; padding:4px 12px; cursor:pointer; font-family:inherit; }
+  .hbtn:hover { background:rgba(51,65,85,.85); }
+  @media (max-width:480px){
+    .hbox { min-width:52px; padding:4px 6px 3px; }
+    .hv { font-size:15px; }
+    .hl { font-size:9px; letter-spacing:1px; }
+  }
+
+  /* 居中大横幅 */
+  #banner { position:fixed; left:0; right:0; top:26%; text-align:center; z-index:25; pointer-events:none;
+    opacity:0; transform:scale(.7); }
+  #banner.show { animation:bannerPop 1.5s ease forwards; }
+  @keyframes bannerPop {
+    0% { opacity:0; transform:scale(.6); }
+    12% { opacity:1; transform:scale(1.08); }
+    22% { transform:scale(1); }
+    78% { opacity:1; }
+    100% { opacity:0; transform:scale(1.05); }
+  }
+  #bMain { font-size:clamp(34px,7vw,58px); font-weight:900; letter-spacing:4px; color:#fff;
+    text-shadow:0 0 24px rgba(245,158,11,.8), 0 4px 0 rgba(0,0,0,.35); }
+  #bSub { margin-top:6px; font-size:clamp(14px,3vw,20px); font-weight:700; color:#fde68a;
+    text-shadow:0 2px 6px rgba(0,0,0,.5); }
+
+  /* Toast */
+  #toasts { position:fixed; bottom:22px; left:0; right:0; display:flex; flex-direction:column; align-items:center;
+    gap:8px; z-index:60; pointer-events:none; }
+  .toast { max-width:86vw; padding:10px 22px; border-radius:999px; background:linear-gradient(120deg,#f59e0b,#ef4444);
+    color:#fff; font-weight:800; font-size:15px; letter-spacing:1px;
+    box-shadow:0 8px 26px rgba(239,68,68,.45); opacity:0; transform:translateY(16px); transition:all .28s ease; }
+  .toast.in { opacity:1; transform:translateY(0); }
+
+  /* 浮层 */
+  .ov { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+    padding:14px; background:rgba(5,8,18,.62); }
+  .ov.on { display:flex; }
+  .card { position:relative; width:min(92vw,430px); max-height:92vh; overflow:auto; border-radius:22px;
+    padding:26px 22px 18px; text-align:center;
+    background:linear-gradient(165deg, rgba(30,41,59,.97), rgba(15,23,42,.98));
+    border:2px solid rgba(245,158,11,.55);
+    box-shadow:0 24px 70px rgba(0,0,0,.6), 0 0 40px rgba(245,158,11,.18), inset 0 1px 0 rgba(255,255,255,.08); }
+
+  .ad-tag { position:absolute; top:10px; left:12px; font-size:11px; color:#94a3b8;
+    border:1px solid rgba(148,163,184,.4); border-radius:6px; padding:1px 7px; letter-spacing:3px; }
+  .ad-x { position:absolute; top:8px; right:10px; width:30px; height:30px; border-radius:50%;
+    border:1px solid rgba(148,163,184,.45); background:rgba(51,65,85,.6); color:#cbd5e1;
+    font-size:14px; cursor:pointer; font-family:inherit; }
+  .ad-x:hover { background:rgba(239,68,68,.5); color:#fff; }
+  .ad-badge { display:inline-block; font-size:12px; font-weight:800; letter-spacing:2px; color:#450a0a;
+    background:linear-gradient(120deg,#fbbf24,#f59e0b); padding:4px 14px; border-radius:999px;
+    box-shadow:0 3px 12px rgba(245,158,11,.5); animation:wiggle 2.2s ease-in-out infinite; }
+  .ad-badge.fail { background:linear-gradient(120deg,#ef4444,#b91c1c); color:#fff2f2; animation:none; }
+  @keyframes wiggle { 0%,100% { transform:rotate(-2deg); } 50% { transform:rotate(2deg); } }
+
+  .ad-title { margin:12px 0 4px; font-size:clamp(40px,10vw,64px); font-weight:900; letter-spacing:6px; line-height:1.1;
+    background:linear-gradient(160deg,#fef3c7 8%,#f59e0b 45%,#ef4444 90%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 4px 14px rgba(245,158,11,.45)); }
+  .ad-sub1 { font-size:clamp(16px,4vw,21px); font-weight:800; color:#fde68a; letter-spacing:2px; margin-top:2px; }
+  .ad-stars { margin-top:8px; font-size:13px; color:#fbbf24; letter-spacing:1px; }
+  .ad-warn { margin:10px auto 0; display:inline-block; font-size:13px; font-weight:700; color:#fecaca;
+    background:rgba(239,68,68,.16); border:1px dashed rgba(239,68,68,.55); border-radius:10px; padding:6px 12px; }
+
+  .btn-dl { display:block; width:100%; margin:18px 0 10px; appearance:none; border:none; cursor:pointer;
+    font-family:inherit; font-size:clamp(20px,5vw,26px); font-weight:900; letter-spacing:3px; color:#7c2d12;
+    background:linear-gradient(180deg,#fde047 0%,#f59e0b 55%,#d97706 100%); padding:15px 10px; border-radius:16px;
+    box-shadow:0 6px 0 #92400e, 0 12px 30px rgba(245,158,11,.5), inset 0 2px 0 rgba(255,255,255,.55);
+    animation:dlFlash 1s ease-in-out infinite; }
+  .btn-dl:active { transform:translateY(3px); box-shadow:0 3px 0 #92400e, 0 8px 20px rgba(245,158,11,.4); }
+  @keyframes dlFlash { 0%,100% { filter:brightness(1); transform:scale(1); } 50% { filter:brightness(1.22); transform:scale(1.035); } }
+
+  .btn-start { display:block; width:100%; appearance:none; border:none; cursor:pointer; font-family:inherit;
+    font-size:18px; font-weight:800; letter-spacing:2px; color:#fff;
+    background:linear-gradient(180deg,#3b82f6,#1d4ed8); padding:13px 10px; border-radius:16px;
+    box-shadow:0 5px 0 #1e3a8a, 0 10px 26px rgba(37,99,235,.45), inset 0 2px 0 rgba(255,255,255,.3); }
+  .btn-start:active { transform:translateY(3px); box-shadow:0 2px 0 #1e3a8a, 0 6px 16px rgba(37,99,235,.35); }
+  .btn-ghost { display:block; width:100%; margin-top:10px; appearance:none; cursor:pointer; font-family:inherit;
+    font-size:14px; font-weight:700; color:#cbd5e1; background:rgba(148,163,184,.12);
+    border:1px solid rgba(148,163,184,.4); padding:11px 10px; border-radius:14px; }
+  .btn-ghost:hover { background:rgba(148,163,184,.22); }
+
+  .ad-note { margin-top:10px; font-size:12px; color:#94a3b8; }
+  .ad-best { margin-top:8px; font-size:13px; font-weight:700; color:#fbbf24; }
+  .ad-help { margin-top:10px; font-size:12px; line-height:1.8; color:#94a3b8; }
+  .ad-foot { margin-top:12px; text-align:center; font-size:11px; color:#64748b; letter-spacing:2px; }
+
+  .over-quote { margin:12px 0 4px; font-size:clamp(17px,4.4vw,22px); font-weight:800; color:#fecaca; letter-spacing:1px; }
+  .over-beat { margin-top:10px; font-size:13px; color:#fde68a; }
+  .over-stats { margin-top:12px; display:flex; justify-content:center; gap:8px; flex-wrap:wrap; }
+  .ostat { min-width:92px; padding:8px 10px; border-radius:12px; background:rgba(51,65,85,.5);
+    border:1px solid rgba(148,163,184,.3); }
+  .ostat b { display:block; font-size:18px; font-variant-numeric:tabular-nums; color:#f8fafc; }
+  .ostat span { font-size:11px; color:#94a3b8; letter-spacing:1px; }
+  .record { display:none; margin:12px auto 0; font-size:13px; font-weight:900; color:#450a0a;
+    background:linear-gradient(120deg,#fde047,#f59e0b); padding:4px 16px; border-radius:999px; width:max-content;
+    animation:wiggle 1.6s ease-in-out infinite; }
+  .record.on { display:block; }
+
+  .p-title { font-size:clamp(30px,7vw,42px); font-weight:900; letter-spacing:6px; color:#f8fafc;
+    margin:6px 0 14px; text-shadow:0 0 18px rgba(148,163,184,.4); }
+  .p-stats { font-size:14px; color:#cbd5e1; line-height:2; margin-bottom:14px; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="adbar"><div class="marq"><span>🔥 999999+ 人在玩</span><span>888888 关等你挑战！</span><span>99% 玩家过不了第 5 关</span><span>不氪金也能变强</span><span>🔥 999999+ 人在玩</span><span>888888 关等你挑战！</span><span>99% 玩家过不了第 5 关</span><span>不氪金也能变强</span></div></div>
+
+<div id="hud" class="off">
+  <div class="hbox"><span class="hl">关卡</span><span class="hv" id="hLevel">1</span></div>
+  <div class="hbox"><span class="hl">👥 人数</span><span class="hv" id="hCount">5</span></div>
+  <div class="hbox"><span class="hl">⚔ 攻击</span><span class="hv" id="hAtk">10</span></div>
+  <div class="hbox"><span class="hl">🎯 射程</span><span class="hv" id="hRng">340</span></div>
+  <div class="hbox"><span class="hl">🐾 宠物</span><span class="hv" id="hPet">0</span></div>
+  <div class="hbox"><span class="hl">得分</span><span class="hv" id="hScore">0</span></div>
+  <button class="hbtn" id="btnPause" title="暂停（P / Esc）">⏸ 暂停</button>
+</div>
+
+<div id="banner"><div id="bMain"></div><div id="bSub"></div></div>
+<div id="toasts"></div>
+
+<!-- 开始界面：网页小游戏广告风 -->
+<div class="ov on" id="ovMenu">
+  <div class="card">
+    <div class="ad-tag">广告</div>
+    <button class="ad-x" id="btnSkipAd" title="跳过广告，直接开玩">✕</button>
+    <div class="ad-badge">🔥 爆款小游戏</div>
+    <h1 class="ad-title">选门大作战</h1>
+    <div class="ad-sub1">「 888888 关等你挑战！」</div>
+    <div class="ad-stars">★★★★★ 4.9 分 · 999999+ 人在玩</div>
+    <div class="ad-warn">⚠ 99% 玩家过不了第 5 关，不服来战！</div>
+    <button class="btn-dl" id="btnDL">⬇ 立即下载</button>
+    <button class="btn-start" id="btnStart">▶ 免费开玩</button>
+    <div class="ad-note">无需下载 · 点「免费开玩」直接开整</div>
+    <div class="ad-best" id="menuBest">最高分：0</div>
+    <div class="ad-help">← → / A D 或点击屏幕选门 · 蓝门增益、红门减益<br>尽头 BOSS 战自动开火 · P / Esc 暂停 · 每逢第 3 关有宠物门</div>
+    <div class="ad-foot">广告 · 推广</div>
+  </div>
+</div>
+
+<!-- 暂停浮层 -->
+<div class="ov" id="ovPause">
+  <div class="card">
+    <div class="p-title">⏸ 暂停中</div>
+    <div class="p-stats" id="pStats"></div>
+    <button class="btn-start" id="btnResume">▶ 继续游戏（P）</button>
+    <button class="btn-ghost" id="btnRestart2">↻ 重新开始</button>
+    <button class="btn-ghost" id="btnHome2">⌂ 回到首页</button>
+  </div>
+</div>
+
+<!-- 失败结算：广告风 -->
+<div class="ov" id="ovOver">
+  <div class="card">
+    <div class="ad-badge fail">💀 挑战失败</div>
+    <div class="over-quote">「 99% 玩家都卡在这一关 」</div>
+    <div class="over-stats">
+      <div class="ostat"><b id="ovLevel">第 1 关</b><span>到达关卡</span></div>
+      <div class="ostat"><b id="ovScore">0</b><span>本局得分</span></div>
+      <div class="ostat"><b id="ovBest">0</b><span>最高分</span></div>
+    </div>
+    <div class="record" id="record">🏆 新纪录！</div>
+    <div class="over-beat" id="ovBeat">已击败 99% 玩家，就差一点点！</div>
+    <button class="btn-dl" id="btnDL2">⬇ 立即下载完整版</button>
+    <button class="btn-start" id="btnRetry">↻ 再战一局（99% 的人都会点）</button>
+    <button class="btn-ghost" id="btnHome">⌂ 回到首页</button>
+    <div class="ad-foot">广告 · 推广</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================= 基础工具 ================= */
+var $ = function (id) { return document.getElementById(id); };
+var clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+var rnd = function (a, b) { return a + Math.random() * (b - a); };
+var ri = function (a, b) { return Math.floor(rnd(a, b + 1)); };
+var pick = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
+var fmt = function (n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+function splitTxt(s, n) { var out = []; for (var i = 0; i < s.length; i += n) out.push(s.slice(i, i + n)); return out; }
+
+/* ================= 画布与尺寸 ================= */
+var cv = $('cv'), ctx = cv.getContext('2d');
+var W = 0, H = 0, laneW = 420, laneX = 0, crowdY = 0;
+
+/* ================= 全局状态 ================= */
+var G = { state: 'menu', paused: false, level: 1, score: 0, best: 0, time: 0, speed: 230, spawned: 0, rowsPer: 4, clearT: 0, newRecord: false };
+var crowd = { x: 0, tx: 0, count: 5, attack: 10, range: 340, pets: [], fireT: 0.4, hurtT: 0, pill: 1, petEvents: 0 };
+var rows = [], bullets = [], orbs = [], parts = [], floats = [];
+var boss = null, bossAcc = 0, bossAccT = 0;
+var keys = { l: false, r: false };
+
+try { G.best = parseInt(localStorage.getItem('gl_gate-runner_best') || '0', 10) || 0; } catch (e) { G.best = 0; }
+function saveBest() {
+  if (G.score > G.best) {
+    G.best = G.score; G.newRecord = true;
+    try { localStorage.setItem('gl_gate-runner_best', String(G.best)); } catch (e) {}
+  }
+}
+
+function resize() {
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.max(1, Math.round(W * dpr));
+  cv.height = Math.max(1, Math.round(H * dpr));
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  laneW = clamp(Math.min(470, W * 0.94), 280, 470);
+  laneX = (W - laneW) / 2;
+  crowdY = H * 0.74;
+  crowd.x = clamp(crowd.x || W / 2, laneX + 26, laneX + laneW - 26);
+  crowd.tx = clamp(crowd.tx || W / 2, laneX + 26, laneX + laneW - 26);
+}
+
+/* ================= 数值公式 ================= */
+function crowdR() { return Math.min(96, 26 + Math.sqrt(Math.max(crowd.count, 1)) * 3); }
+function fireInterval() { return clamp(0.36 - (crowd.range - 340) * 0.0004, 0.24, 0.46); }
+function bossHPFor(l) {
+  var h = 888;
+  for (var i = 2; i <= l; i++) {
+    if (i === 2) h = 1600;
+    else if (i === 3) h = 2400;
+    else if (i >= 10) h = Math.round((h * 1.6 + 200) / 8) * 8;
+    else h = Math.round((h * 1.45 + 120) / 8) * 8;
+  }
+  return h;
+}
+
+/* ================= 门 ================= */
+function mkDoor(kind, lvl) {
+  var val = 0, big = '', small = '', good = true;
+  if (kind === 'c+') { val = ri(8 + lvl * 4, 14 + lvl * 8); big = '+' + val; small = '人数'; }
+  else if (kind === 'c-') { val = ri(6 + lvl * 4, 12 + lvl * 7); big = '-' + val; small = '人数'; good = false; }
+  else if (kind === 'c2') { big = '×2'; small = '人数'; }
+  else if (kind === 'ch') { big = '÷2'; small = '人数'; good = false; }
+  else if (kind === 'a+') { val = ri(2 + Math.round(lvl * 1.2), 3 + Math.round(lvl * 2)); big = '+' + val; small = '攻击力'; }
+  else if (kind === 'a-') { val = ri(1 + Math.round(lvl * 0.8), 2 + Math.round(lvl * 1.4)); big = '-' + val; small = '攻击力'; good = false; }
+  else if (kind === 'r+') { val = ri(30 + lvl * 5, 45 + lvl * 9); big = '+' + val; small = '射程'; }
+  else if (kind === 'r-') { val = ri(25 + lvl * 4, 40 + lvl * 8); big = '-' + val; small = '射程'; good = false; }
+  return { kind: kind, val: val, big: big, small: small, good: good, pet: null };
+}
+function doorW() { return laneW / 2 - 18; }
+function doorX(i) { return laneX + 8 + (i === 1 ? laneW / 2 + 2 : 0); }
+
+function spawnRow() {
+  var lvl = G.level;
+  var isPetRow = (lvl % 3 === 0 && G.spawned === 1);
+  var dL, dR;
+  if (isPetRow) {
+    var pet = (crowd.petEvents % 2 === 0) ? 'cat' : 'dog';
+    var petD = { kind: 'pet', val: 0, big: (pet === 'cat' ? '🐱' : '🐶'), small: '新增宠物！', good: true, pet: pet };
+    var bonus = mkDoor('c+', lvl); bonus.val = Math.round(bonus.val * 1.3);
+    if (Math.random() < 0.5) { dL = petD; dR = bonus; } else { dL = bonus; dR = petD; }
+  } else {
+    var goods = ['c+', 'c+', 'a+', 'r+']; if (lvl >= 2) goods.push('c2', 'c2');
+    var bads = ['c-', 'c-', 'a-', 'r-']; if (lvl >= 3) bads.push('ch');
+    var a = mkDoor(pick(goods), lvl);
+    var b;
+    if (Math.random() < 0.16) { var g2; do { g2 = pick(goods); } while (g2 === a.kind); b = mkDoor(g2, lvl); }
+    else { b = mkDoor(pick(bads), lvl); }
+    if (Math.random() < 0.5) { dL = a; dR = b; } else { dL = b; dR = a; }
+  }
+  rows.push({ y: -170, doors: [dL, dR], resolved: false, picked: -1, shatterT: 0, seed: Math.random() * 10 });
+  G.spawned++;
+}
+
+function resolve(row) {
+  row.resolved = true;
+  var side = crowd.x < laneX + laneW / 2 ? 0 : 1;
+  row.picked = side;
+  var d = row.doors[side];
+  var dx = doorX(side) + doorW() / 2, dy = row.y;
+  spawnShards(dx, dy, d.kind === 'pet' ? '#fbbf24' : (d.good ? '#93c5fd' : '#fca5a5'));
+  spawnFlash(dx, dy);
+  applyDoor(d, dx, dy);
+  G.score += 25;
+  updateHUD();
+}
+
+function applyDoor(d, dx, dy) {
+  var nv;
+  if (d.kind === 'c+') { crowd.count += d.val; crowd.pill = 1.4; addFloat(dx, dy - 52, '+' + d.val + ' 人', '#86efac'); }
+  else if (d.kind === 'c-') { nv = Math.max(1, crowd.count - d.val); addFloat(dx, dy - 52, '-' + (crowd.count - nv) + ' 人', '#fca5a5'); crowd.count = nv; crowd.pill = 1.25; }
+  else if (d.kind === 'c2') { crowd.count = crowd.count * 2; crowd.pill = 1.5; addFloat(dx, dy - 52, '×2 爆兵！', '#fbbf24'); confetti(dx, dy, 14); }
+  else if (d.kind === 'ch') { nv = Math.max(1, Math.floor(crowd.count / 2)); addFloat(dx, dy - 52, '÷2 −' + (crowd.count - nv) + ' 人', '#fca5a5'); crowd.count = nv; crowd.pill = 1.25; }
+  else if (d.kind === 'a+') { crowd.attack += d.val; addFloat(dx, dy - 52, '攻击力 +' + d.val, '#93c5fd'); }
+  else if (d.kind === 'a-') { nv = Math.max(1, crowd.attack - d.val); addFloat(dx, dy - 52, '攻击力 −' + (crowd.attack - nv), '#fca5a5'); crowd.attack = nv; }
+  else if (d.kind === 'r+') { crowd.range += d.val; addFloat(dx, dy - 52, '射程 +' + d.val, '#93c5fd'); }
+  else if (d.kind === 'r-') { nv = Math.max(300, crowd.range - d.val); addFloat(dx, dy - 52, '射程 −' + (crowd.range - nv), '#fca5a5'); crowd.range = nv; }
+  else if (d.kind === 'pet') { addPet(d.pet, dx, dy); }
+}
+
+function addPet(type, dx, dy) {
+  crowd.pets.push({ type: type, ox: rnd(-46, 46), oy: rnd(30, 52), ph: rnd(0, 6.28) });
+  crowd.petEvents++;
+  var name = type === 'cat' ? '🐱 小猫' : '🐶 小狗';
+  banner('新增宠物！', name + ' 加入战斗，弹道 +2！');
+  toast(name + ' 已入队 🐾');
+  confetti(dx, dy, 26);
+}
+
+/* ================= 粒子与飘字 ================= */
+function spawnShards(x, y, color) {
+  for (var i = 0; i < 13; i++) {
+    parts.push({ type: 'shard', x: x + rnd(-40, 40), y: y + rnd(-38, 38), vx: rnd(-170, 170), vy: rnd(-240, -30), g: 640, rot: rnd(0, 6.28), vr: rnd(-7, 7), s: rnd(4, 9), color: color, t: 0, life: 0.75 });
+  }
+}
+function spawnFlash(x, y) { parts.push({ type: 'ring', x: x, y: y, t: 0, life: 0.35 }); }
+function confetti(x, y, n) {
+  for (var i = 0; i < n; i++) {
+    parts.push({ type: 'conf', x: x + rnd(-30, 30), y: y, vx: rnd(-160, 160), vy: rnd(-330, -90), g: 700, rot: rnd(0, 6.28), vr: rnd(-8, 8), s: rnd(4, 7), color: pick(['#fbbf24', '#f59e0b', '#ef4444', '#60a5fa', '#f472b6', '#34d399']), t: 0, life: 1.1 });
+  }
+}
+function bossBoom(x, y, r) {
+  for (var i = 0; i < 44; i++) {
+    parts.push({ type: 'shard', x: x + rnd(-r, r), y: y + rnd(-r, r), vx: rnd(-320, 320), vy: rnd(-360, 140), g: 520, rot: rnd(0, 6.28), vr: rnd(-9, 9), s: rnd(5, 12), color: pick(['#fbbf24', '#ef4444', '#f87171', '#fde68a']), t: 0, life: 1.1 });
+  }
+  parts.push({ type: 'ring', x: x, y: y, t: 0, life: 0.5, big: true });
+}
+function addFloat(x, y, txt, color) { floats.push({ x: x, y: y, txt: txt, color: color, t: 0, life: 1.05 }); }
+
+/* ================= 流程 ================= */
+function startLevel(l) {
+  G.level = l;
+  G.speed = 230 + Math.min((l - 1) * 14, 130);
+  G.spawned = 0;
+  G.rowsPer = 4 + (l >= 4 ? 1 : 0) + (l >= 7 ? 1 : 0);
+  rows = []; bullets = []; orbs = []; boss = null; bossAcc = 0;
+  crowd.tx = clamp(crowd.x, laneX + 26, laneX + laneW - 26);
+  crowd.fireT = 0.4;
+  G.state = 'run';
+  banner('第 ' + l + ' 关', (l % 3 === 0) ? '✨ 新增宠物门出现！' : '选对门，一路变强！');
+  showHUD(true);
+  updateHUD();
+}
+function startGame() {
+  G.score = 0; G.newRecord = false; G.paused = false;
+  crowd.count = 5; crowd.attack = 10; crowd.range = 340; crowd.pets = []; crowd.petEvents = 0;
+  crowd.hurtT = 0; crowd.fireT = 0.4; crowd.pill = 1;
+  crowd.x = W / 2; crowd.tx = W / 2;
+  hideAll();
+  startLevel(1);
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+}
+function startBoss() {
+  var hp = bossHPFor(G.level);
+  boss = { hp: hp, maxHp: hp, x: W / 2, y: Math.max(120, crowdY - 310), r: clamp(42 + G.level * 1.6, 42, 66), t: 0, fireT: 1.2, flash: 0 };
+  bullets = []; orbs = [];
+  rows = [];
+  G.state = 'boss';
+  banner('BOSS 来袭！', '火力全开，左右躲避弹幕！');
+}
+function bossDie() {
+  if (!boss) return;
+  bossBoom(boss.x, boss.y, boss.r);
+  G.score += 1500 * G.level;
+  saveBest();
+  banner('第 ' + G.level + ' 关完成！', '已击败 99% 玩家 ✌');
+  toast('BOSS 已被击败！奖励 +' + fmt(1500 * G.level));
+  G.clearT = 1.7; G.state = 'clear';
+  boss = null; bullets = []; orbs = [];
+  updateHUD();
+}
+function gameOver() {
+  if (G.state === 'over') return;
+  G.state = 'over';
+  saveBest();
+  $('ovLevel').textContent = '第 ' + G.level + ' 关';
+  $('ovScore').textContent = fmt(G.score);
+  $('ovBest').textContent = fmt(G.best);
+  $('ovBeat').textContent = '已击败 ' + Math.min(99, 60 + G.level * 3) + '% 玩家，就差一点点！';
+  $('record').classList.toggle('on', G.newRecord);
+  show($('ovOver'));
+  showHUD(false);
+}
+function goMenu() {
+  G.state = 'menu'; G.paused = false;
+  hideAll();
+  $('menuBest').textContent = '最高分：' + fmt(G.best);
+  show($('ovMenu'));
+  showHUD(false);
+  rows = []; bullets = []; orbs = []; boss = null;
+}
+function togglePause() {
+  if (G.state !== 'run' && G.state !== 'boss' && G.state !== 'clear') return;
+  G.paused = !G.paused;
+  if (G.paused) {
+    $('pStats').textContent = '第 ' + G.level + ' 关 · 人数 ' + fmt(crowd.count) + ' · 攻击 ' + crowd.attack + ' · 得分 ' + fmt(G.score);
+    show($('ovPause'));
+  } else {
+    hide($('ovPause'));
+  }
+}
+
+/* ================= UI 辅助 ================= */
+function show(el) { el.classList.add('on'); }
+function hide(el) { el.classList.remove('on'); }
+function hideAll() { hide($('ovMenu')); hide($('ovPause')); hide($('ovOver')); }
+function showHUD(v) { $('hud').classList.toggle('off', !v); }
+var hudCache = {};
+function setH(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
+function updateHUD() {
+  setH('hLevel', String(G.level));
+  setH('hCount', fmt(crowd.count));
+  setH('hAtk', String(crowd.attack));
+  setH('hRng', String(Math.round(crowd.range)));
+  setH('hPet', String(crowd.pets.length));
+  setH('hScore', fmt(G.score));
+}
+var bannerTO = null;
+function banner(main, sub) {
+  var b = $('banner');
+  $('bMain').textContent = main;
+  $('bSub').textContent = sub || '';
+  b.classList.remove('show');
+  void b.offsetWidth;
+  b.classList.add('show');
+  if (bannerTO) clearTimeout(bannerTO);
+  bannerTO = setTimeout(function () { b.classList.remove('show'); }, 1500);
+}
+function toast(txt) {
+  var wrap = $('toasts');
+  var t = document.createElement('div');
+  t.className = 'toast'; t.textContent = txt;
+  wrap.appendChild(t);
+  while (wrap.children.length > 4) wrap.removeChild(wrap.firstChild);
+  requestAnimationFrame(function () { t.classList.add('in'); });
+  setTimeout(function () { t.classList.remove('in'); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 300); }, 2400);
+}
+var DLMGS = ['这已经是完整版啦 ;)', '说了不用下载，直接玩！ :D', '再点也还是完整版哦~', '金色按钮只是个传说 😎'];
+var dlIdx = 0;
+function dlToast() { toast(DLMGS[dlIdx % DLMGS.length]); dlIdx++; }
+
+/* ================= 输入 ================= */
+window.addEventListener('keydown', function (e) {
+  var k = e.key;
+  if (k === 'ArrowLeft' || k === 'a' || k === 'A') { keys.l = true; e.preventDefault(); }
+  else if (k === 'ArrowRight' || k === 'd' || k === 'D') { keys.r = true; e.preventDefault(); }
+  else if (k === 'p' || k === 'P' || k === 'Escape') { togglePause(); }
+  else if (k === 'r' || k === 'R') {
+    if (G.state === 'run' || G.state === 'boss' || G.state === 'over' || G.state === 'clear' || G.paused) {
+      G.paused = false; hide($('ovPause')); startGame();
+    }
+  }
+  else if (k === 'Enter' || k === ' ') {
+    if (G.state === 'menu' || G.state === 'over') { e.preventDefault(); startGame(); }
+  }
+});
+window.addEventListener('keyup', function (e) {
+  var k = e.key;
+  if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.l = false;
+  else if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.r = false;
+});
+var dragging = false;
+function steerTo(clientX) { crowd.tx = clamp(clientX, laneX + 26, laneX + laneW - 26); }
+cv.addEventListener('pointerdown', function (e) {
+  if (G.state !== 'run' && G.state !== 'boss' && G.state !== 'clear') return;
+  dragging = true;
+  steerTo(e.clientX);
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+});
+cv.addEventListener('pointermove', function (e) { if (dragging) steerTo(e.clientX); });
+window.addEventListener('pointerup', function () { dragging = false; });
+window.addEventListener('pointercancel', function () { dragging = false; });
+cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+$('btnStart').addEventListener('click', startGame);
+$('btnSkipAd').addEventListener('click', startGame);
+$('btnDL').addEventListener('click', dlToast);
+$('btnDL2').addEventListener('click', dlToast);
+$('btnRetry').addEventListener('click', startGame);
+$('btnHome').addEventListener('click', goMenu);
+$('btnResume').addEventListener('click', togglePause);
+$('btnRestart2').addEventListener('click', function () { G.paused = false; hide($('ovPause')); startGame(); });
+$('btnHome2').addEventListener('click', function () { goMenu(); });
+$('btnPause').addEventListener('click', togglePause);
+
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden && !G.paused && (G.state === 'run' || G.state === 'boss' || G.state === 'clear')) togglePause();
+});
+window.addEventListener('blur', function () {
+  if (!G.paused && (G.state === 'run' || G.state === 'boss')) togglePause();
+});
+
+/* ================= 更新逻辑 ================= */
+function moveCrowd(dt) {
+  var sp = 440;
+  if (keys.l) crowd.tx -= sp * dt;
+  if (keys.r) crowd.tx += sp * dt;
+  crowd.tx = clamp(crowd.tx, laneX + 26, laneX + laneW - 26);
+  var d = crowd.tx - crowd.x;
+  var mv = Math.min(Math.abs(d), 640 * dt);
+  if (d !== 0) crowd.x += (d > 0 ? 1 : -1) * mv;
+  if (crowd.hurtT > 0) crowd.hurtT -= dt;
+  crowd.pill += (1 - crowd.pill) * Math.min(1, dt * 7);
+}
+
+function updateRun(dt) {
+  moveCrowd(dt);
+  var i, row;
+  for (i = rows.length - 1; i >= 0; i--) {
+    row = rows[i];
+    row.y += G.speed * dt;
+    if (!row.resolved && row.y >= crowdY - 30) resolve(row);
+    if (row.resolved) row.shatterT += dt;
+    if (row.y > H + 140) rows.splice(i, 1);
+  }
+  if (G.spawned < G.rowsPer) {
+    var lastY = rows.length ? rows[rows.length - 1].y : -999;
+    if (rows.length === 0 || lastY > 90) spawnRow();
+  }
+  if (G.spawned >= G.rowsPer) {
+    var allDone = true;
+    for (i = 0; i < rows.length; i++) { if (!rows[i].resolved) { allDone = false; break; } }
+    var lastRow = rows.length ? rows[rows.length - 1] : null;
+    if (allDone && (!lastRow || lastRow.y > crowdY + 170)) startBoss();
+  }
+}
+
+function fireVolley() {
+  var R = crowdR();
+  var nBase = clamp(Math.ceil(crowd.count / 8), 2, 26);
+  var nPet = crowd.pets.length * 2;
+  var homing = clamp((crowd.range - 300) / 400, 0, 0.8);
+  var i, pet, sx, sy;
+  for (i = 0; i < nBase + nPet; i++) {
+    pet = i >= nBase ? crowd.pets[Math.floor((i - nBase) / 2)] : null;
+    sx = pet ? crowd.x + pet.ox : crowd.x + rnd(-1, 1) * R * 0.85;
+    sy = pet ? crowdY + pet.oy - 14 : crowdY - R - 10;
+    bullets.push({ x: sx, y: sy, vx: rnd(-34, 34), vy: -(300 + crowd.range * 0.35), dmg: crowd.attack, trav: 0, max: crowd.range, homing: homing, pet: pet ? pet.type : null });
+  }
+}
+
+function bossFire() {
+  var n = Math.min(4, 1 + Math.floor(G.level / 2));
+  for (var i = 0; i < n; i++) {
+    var ang = Math.atan2(crowdY - boss.y, crowd.x - boss.x) + rnd(-0.26, 0.26);
+    var sp = 165 + G.level * 7;
+    orbs.push({ x: boss.x + rnd(-18, 18), y: boss.y + rnd(8, 30), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: 9 });
+  }
+}
+
+function hitCrowd(o) {
+  if (G.state !== 'boss') return;
+  var k = Math.max(1, Math.min(crowd.count, Math.round(2 + G.level * 1.2 + ri(0, 2))));
+  crowd.count -= k;
+  crowd.hurtT = 0.3; crowd.pill = 1.25;
+  addFloat(crowd.x + rnd(-20, 20), crowdY - crowdR() - 30, '-' + k, '#fca5a5');
+  for (var i = 0; i < 6; i++) {
+    parts.push({ type: 'shard', x: o.x, y: o.y, vx: rnd(-140, 140), vy: rnd(-160, 60), g: 600, rot: rnd(0, 6.28), vr: rnd(-6, 6), s: rnd(3, 6), color: '#f87171', t: 0, life: 0.5 });
+  }
+  if (crowd.count <= 0) { crowd.count = 0; updateHUD(); gameOver(); }
+  else updateHUD();
+}
+
+function updateBoss(dt) {
+  moveCrowd(dt);
+  var i, b, o;
+  crowd.fireT -= dt;
+  if (crowd.fireT <= 0) { crowd.fireT = fireInterval(); fireVolley(); }
+
+  for (i = bullets.length - 1; i >= 0; i--) {
+    b = bullets[i];
+    if (boss) { b.vx += clamp((boss.x - b.x) * 2, -150, 150) * b.homing * dt; }
+    b.x += b.vx * dt; b.y += b.vy * dt; b.trav += Math.abs(b.vy) * dt;
+    var dead = b.trav > b.max || b.y < -30 || b.x < laneX - 60 || b.x > laneX + laneW + 60;
+    if (!dead && boss) {
+      var ddx = b.x - boss.x, ddy = b.y - boss.y;
+      if (ddx * ddx + ddy * ddy < (boss.r + 5) * (boss.r + 5)) {
+        boss.hp -= b.dmg; boss.flash = 0.12; bossAcc += b.dmg;
+        parts.push({ type: 'spark', x: b.x, y: b.y, t: 0, life: 0.25, color: '#fde68a' });
+        dead = true;
+      }
+    }
+    if (dead) bullets.splice(i, 1);
+  }
+  bossAccT += dt;
+  if (bossAccT > 0.15 && bossAcc > 0) {
+    addFloat(boss.x + rnd(-34, 34), boss.y - boss.r - 26, '-' + fmt(bossAcc), '#fde68a');
+    bossAcc = 0; bossAccT = 0;
+  }
+
+  if (boss) {
+    boss.t += dt;
+    boss.y = Math.max(120, crowdY - 310) + Math.sin(boss.t * 1.25) * 12;
+    boss.x = W / 2 + Math.sin(boss.t * 0.75) * laneW * 0.2;
+    if (boss.flash > 0) boss.flash -= dt;
+    boss.fireT -= dt;
+    if (boss.fireT <= 0) { bossFire(); boss.fireT = Math.max(0.55, 1.25 - G.level * 0.05); }
+  }
+
+  for (i = orbs.length - 1; i >= 0; i--) {
+    o = orbs[i];
+    o.x += o.vx * dt; o.y += o.vy * dt;
+    var dead2 = false;
+    var dx = o.x - crowd.x, dy = o.y - crowdY, rr2 = crowdR() * 0.8 + o.r;
+    if (dx * dx + dy * dy < rr2 * rr2) { hitCrowd(o); dead2 = true; }
+    if (o.y > H + 50 || o.x < -50 || o.x > W + 50) dead2 = true;
+    if (dead2) orbs.splice(i, 1);
+  }
+
+  if (boss && boss.hp <= 0) { boss.hp = 0; bossDie(); }
+}
+
+function updateClear(dt) {
+  moveCrowd(dt);
+  G.clearT -= dt;
+  if (Math.random() < dt * 14) confetti(W / 2 + rnd(-laneW / 2, laneW / 2), H * 0.3, 3);
+  if (G.clearT <= 0) startLevel(G.level + 1);
+}
+
+function updateFx(dt) {
+  var i, p;
+  for (i = parts.length - 1; i >= 0; i--) {
+    p = parts[i];
+    p.t += dt;
+    if (p.type === 'shard' || p.type === 'conf') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.rot += p.vr * dt; }
+    if (p.t >= p.life) parts.splice(i, 1);
+  }
+  for (i = floats.length - 1; i >= 0; i--) {
+    var f = floats[i];
+    f.t += dt; f.y -= 42 * dt;
+    if (f.t >= f.life) floats.splice(i, 1);
+  }
+}
+
+function step(dt) {
+  updateFx(dt);
+  if (G.state === 'run') updateRun(dt);
+  else if (G.state === 'boss') updateBoss(dt);
+  else if (G.state === 'clear') updateClear(dt);
+}
+
+/* ================= 绘制 ================= */
+function rr(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+var ADWORDS = ['999999+ 人在玩', '99% 玩家过不了第 5 关', '点了蓝门的人都说好', '888888 关等你挑战', '不氪金也能变强', '隔壁小孩都馋哭了', '再不来玩就输了'];
+
+function drawBillboard(x, y, w, txt, tilt) {
+  var h = 78;
+  ctx.save();
+  ctx.translate(x + w / 2, y + h / 2);
+  ctx.rotate(tilt);
+  var g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+  g.addColorStop(0, 'rgba(245,158,11,0.30)');
+  g.addColorStop(1, 'rgba(239,68,68,0.24)');
+  ctx.fillStyle = g; rr(-w / 2, -h / 2, w, h, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(245,158,11,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = 'rgba(254,243,199,0.95)';
+  ctx.font = '700 13px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  var lines = splitTxt(txt, Math.max(5, Math.floor((w - 16) / 14)));
+  for (var i = 0; i < lines.length; i++) ctx.fillText(lines[i], 0, (i - (lines.length - 1) / 2) * 19);
+  ctx.restore();
+}
+
+function drawSideAds() {
+  var bw = Math.min(laneX - 24, 150);
+  if (bw < 70) return;
+  ctx.save();
+  ctx.globalAlpha = 0.42;
+  var idx = (G.level * 2 + Math.floor(G.time / 9)) % ADWORDS.length;
+  drawBillboard(10, H * 0.16, bw, ADWORDS[idx], -0.06);
+  drawBillboard(10, H * 0.58, bw, ADWORDS[(idx + 3) % ADWORDS.length], 0.05);
+  drawBillboard(W - bw - 10, H * 0.3, bw, ADWORDS[(idx + 5) % ADWORDS.length], 0.06);
+  drawBillboard(W - bw - 10, H * 0.68, bw, ADWORDS[(idx + 2) % ADWORDS.length], -0.05);
+  ctx.restore();
+}
+
+function drawBG() {
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#131a33'); g.addColorStop(0.55, '#0e1428'); g.addColorStop(1, '#0a0e1f');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  var lg = ctx.createLinearGradient(laneX, 0, laneX + laneW, 0);
+  lg.addColorStop(0, '#1a2140'); lg.addColorStop(0.5, '#222a52'); lg.addColorStop(1, '#1a2140');
+  ctx.fillStyle = lg; ctx.fillRect(laneX, 0, laneW, H);
+  var off = (G.time * G.speed) % 96;
+  ctx.fillStyle = 'rgba(148,163,184,0.06)';
+  var y;
+  for (y = -96 + off; y < H; y += 96) ctx.fillRect(laneX + 12, y, laneW - 24, 40);
+  ctx.fillStyle = 'rgba(56,189,248,0.5)';
+  ctx.fillRect(laneX - 3, 0, 3, H); ctx.fillRect(laneX + laneW, 0, 3, H);
+  ctx.fillStyle = 'rgba(56,189,248,0.14)';
+  ctx.fillRect(laneX - 9, 0, 6, H); ctx.fillRect(laneX + laneW + 3, 0, 6, H);
+  drawSideAds();
+  var v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.42)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+}
+
+function drawDoor(row, i, d) {
+  var w = doorW(), h = 92, x = doorX(i), y = row.y - h / 2;
+  var isPet = d.kind === 'pet';
+  var top = isPet ? '#f59e0b' : (d.good ? '#3b82f6' : '#ef4444');
+  var bot = isPet ? '#92400e' : (d.good ? '#1e40af' : '#991b1b');
+  var pulse = 0.5 + 0.5 * Math.sin(G.time * 3.2 + row.seed * 6);
+  ctx.save();
+  ctx.shadowColor = top;
+  ctx.shadowBlur = isPet ? 26 : 14 + pulse * 8;
+  var g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, top); g.addColorStop(1, bot);
+  ctx.fillStyle = g; rr(x, y, w, h, 14); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255,255,255,' + (0.45 + pulse * 0.3).toFixed(3) + ')';
+  ctx.lineWidth = 2; rr(x, y, w, h, 14); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(x + 5, y + 5, w - 10, h / 2 - 6, 9); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.beginPath(); ctx.arc(x + w - 16, y + h / 2, 3.4, 0, 6.283); ctx.fill();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (isPet) {
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 34px "Segoe UI Emoji","PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(d.big, x + w / 2, y + h / 2 - 14);
+    ctx.font = '800 15px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText('✨ 新增宠物！ ✨', x + w / 2, y + h / 2 + 22);
+  } else {
+    ctx.fillStyle = '#fff';
+    ctx.font = '900 30px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillText(d.big, x + w / 2, y + h / 2 - 12);
+    ctx.font = '700 14px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillText(d.small, x + w / 2, y + h / 2 + 20);
+  }
+  ctx.restore();
+}
+
+function drawGates() {
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    if (!row.resolved) { drawDoor(row, 0, row.doors[0]); drawDoor(row, 1, row.doors[1]); }
+    else {
+      var other = row.picked === 0 ? 1 : 0;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.28, 1 - row.shatterT * 0.9);
+      drawDoor(row, other, row.doors[other]);
+      ctx.restore();
+    }
+  }
+}
+
+var OFFS = [];
+(function () {
+  for (var i = 0; i < 72; i++) {
+    var a = i * 2.39996;
+    var r = Math.sqrt((i + 0.6) / 72);
+    OFFS.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, ph: Math.random() * 6.28 });
+  }
+})();
+
+function drawFigure(x, y, s, body) {
+  ctx.fillStyle = '#f1f5f9';
+  ctx.beginPath(); ctx.arc(x, y - 6 * s, 3.1 * s, 0, 6.283); ctx.fill();
+  ctx.fillStyle = body;
+  rr(x - 2.6 * s, y - 3 * s, 5.2 * s, 8.4 * s, 2.4 * s); ctx.fill();
+}
+
+function drawCrowd() {
+  var R = crowdR(), cx = crowd.x, cy = crowdY, i, o, px, py;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(cx, cy + R * 0.55 + 10, R * 0.8, 10, 0, 0, 6.283); ctx.fill();
+  if (crowd.hurtT > 0) {
+    ctx.fillStyle = 'rgba(239,68,68,' + Math.min(0.5, crowd.hurtT * 1.1).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.9, 0, 6.283); ctx.fill();
+  }
+  var n = Math.min(crowd.count, 72);
+  for (i = 0; i < n; i++) {
+    o = OFFS[i];
+    px = cx + o.x * R * 0.92;
+    py = cy + o.y * R * 0.72 + Math.sin(G.time * 9 + o.ph) * 2.6;
+    drawFigure(px, py, i === 0 ? 1.5 : 1, i === 0 ? '#fbbf24' : (i % 3 === 0 ? '#60a5fa' : '#38bdf8'));
+  }
+  if (crowd.count > 0) {
+    ctx.save();
+    ctx.translate(cx, cy - R - 30);
+    ctx.scale(crowd.pill, crowd.pill);
+    var label = '👥 ' + fmt(crowd.count);
+    ctx.font = '800 16px "PingFang SC","Microsoft YaHei",sans-serif';
+    var tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(15,23,42,0.8)'; rr(-tw / 2 - 12, -14, tw + 24, 28, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(56,189,248,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, 0, 1);
+    ctx.restore();
+  }
+  if (crowd.count > 0) {
+    ctx.font = '700 24px "Segoe UI Emoji","PingFang SC",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (i = 0; i < crowd.pets.length; i++) {
+      var p = crowd.pets[i];
+      px = cx + p.ox + Math.sin(G.time * 2.4 + p.ph) * 7;
+      py = cy + p.oy + Math.cos(G.time * 2.1 + p.ph) * 5;
+      ctx.fillText(p.type === 'cat' ? '🐱' : '🐶', px, py);
+    }
+  }
+}
+
+function drawBoss() {
+  if (!boss) return;
+  var b = boss;
+  var ratio = clamp(b.hp / b.maxHp, 0, 1);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.font = '900 15px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillText('第 ' + G.level + ' 关 · BOSS', laneX + laneW / 2, 52);
+  var hpTxt = fmt(Math.max(0, Math.ceil(b.hp))) + ' / ' + fmt(b.maxHp);
+  ctx.font = '900 40px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(10,14,31,0.9)';
+  ctx.strokeText(hpTxt, laneX + laneW / 2, 94);
+  ctx.fillStyle = ratio > 0.5 ? '#f8fafc' : (ratio > 0.25 ? '#fbbf24' : '#f87171');
+  ctx.fillText(hpTxt, laneX + laneW / 2, 94);
+  var bw2 = laneW * 0.68, bx = laneX + (laneW - bw2) / 2, by = 104;
+  ctx.fillStyle = 'rgba(15,23,42,0.75)'; rr(bx, by, bw2, 12, 6); ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+  if (ratio > 0) {
+    var hg = ctx.createLinearGradient(bx, 0, bx + bw2, 0);
+    hg.addColorStop(0, '#ef4444'); hg.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = hg; rr(bx + 2, by + 2, Math.max(4, (bw2 - 4) * ratio), 8, 4); ctx.fill();
+  }
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.save();
+  ctx.rotate(b.t * 0.9);
+  ctx.fillStyle = 'rgba(127,29,29,0.9)';
+  for (var i = 0; i < 9; i++) {
+    var a = i / 9 * 6.283;
+    ctx.save(); ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(b.r * 0.82, -9); ctx.lineTo(b.r * 1.32, 0); ctx.lineTo(b.r * 0.82, 9);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  var rg = ctx.createRadialGradient(-b.r * 0.3, -b.r * 0.35, b.r * 0.2, 0, 0, b.r);
+  rg.addColorStop(0, '#ef4444'); rg.addColorStop(0.65, '#991b1b'); rg.addColorStop(1, '#450a0a');
+  ctx.fillStyle = rg;
+  ctx.beginPath(); ctx.arc(0, 0, b.r, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 3; ctx.stroke();
+  var look = clamp((crowd.x - b.x) / 240, -1, 1) * b.r * 0.1;
+  var sides = [-1, 1], s, ex, ey;
+  for (var j = 0; j < 2; j++) {
+    s = sides[j];
+    ex = s * b.r * 0.36; ey = -b.r * 0.18;
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.ellipse(ex, ey, b.r * 0.2, b.r * 0.16, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(ex + look, ey + b.r * 0.03, b.r * 0.085, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = '#450a0a'; ctx.lineWidth = b.r * 0.09; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ex - s * b.r * 0.26, ey - b.r * 0.3);
+    ctx.lineTo(ex + s * b.r * 0.12, ey - b.r * 0.14);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#450a0a'; ctx.lineWidth = b.r * 0.08;
+  ctx.beginPath(); ctx.arc(0, b.r * 0.32, b.r * 0.3, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.moveTo(-b.r * 0.18, b.r * 0.32 + 2); ctx.lineTo(-b.r * 0.10, b.r * 0.46); ctx.lineTo(-b.r * 0.02, b.r * 0.34);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(b.r * 0.18, b.r * 0.32 + 2); ctx.lineTo(b.r * 0.10, b.r * 0.46); ctx.lineTo(b.r * 0.02, b.r * 0.34);
+  ctx.closePath(); ctx.fill();
+  if (b.flash > 0) {
+    ctx.fillStyle = 'rgba(255,255,255,' + (b.flash / 0.12 * 0.75).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(0, 0, b.r, 0, 6.283); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBullets() {
+  for (var i = 0; i < bullets.length; i++) {
+    var b = bullets[i];
+    var col = b.pet === 'cat' ? '249,168,212' : (b.pet === 'dog' ? '251,191,36' : '125,211,252');
+    ctx.fillStyle = 'rgba(' + col + ',0.35)';
+    ctx.beginPath(); ctx.arc(b.x, b.y, 7.5, 0, 6.283); ctx.fill();
+    ctx.fillStyle = 'rgba(' + col + ',1)';
+    ctx.beginPath(); ctx.arc(b.x, b.y, 3.6, 0, 6.283); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath(); ctx.arc(b.x, b.y - 1.2, 1.6, 0, 6.283); ctx.fill();
+  }
+}
+
+function drawOrbs() {
+  for (var i = 0; i < orbs.length; i++) {
+    var o = orbs[i];
+    ctx.fillStyle = 'rgba(239,68,68,0.3)';
+    ctx.beginPath(); ctx.arc(o.x, o.y, 13, 0, 6.283); ctx.fill();
+    var g = ctx.createRadialGradient(o.x - 2, o.y - 2, 1, o.x, o.y, 9);
+    g.addColorStop(0, '#fecaca'); g.addColorStop(0.5, '#ef4444'); g.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(o.x, o.y, 8.5, 0, 6.283); ctx.fill();
+  }
+}
+
+function drawParts() {
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i];
+    var k = p.t / p.life;
+    var alpha = 1 - k;
+    if (p.type === 'shard' || p.type === 'conf') {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * (p.type === 'conf' ? 0.6 : 1));
+      ctx.restore();
+    } else if (p.type === 'spark') {
+      ctx.globalAlpha = alpha; ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 5 * (1 - k) + 1, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (p.type === 'ring') {
+      var R = (p.big ? 130 : 70) * (0.3 + k);
+      ctx.globalAlpha = alpha * 0.8;
+      ctx.strokeStyle = p.big ? '#fbbf24' : '#e2e8f0';
+      ctx.lineWidth = p.big ? 6 : 3;
+      ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 6.283); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawFloats() {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (var i = 0; i < floats.length; i++) {
+    var f = floats[i];
+    var k = f.t / f.life;
+    ctx.globalAlpha = 1 - k * k;
+    ctx.font = '900 19px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,14,31,0.85)';
+    ctx.strokeText(f.txt, f.x, f.y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.txt, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawProgress() {
+  if (G.state !== 'run') return;
+  var passed = 0, pending = 0, i;
+  for (i = 0; i < rows.length; i++) { if (rows[i].resolved) passed++; else pending++; }
+  var txt = (G.spawned >= G.rowsPer && pending === 0) ? 'BOSS 即将出现…' : ('本关进度 ' + passed + ' / ' + G.rowsPer + ' 门');
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.font = '800 14px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = 'rgba(226,232,240,0.85)';
+  ctx.fillText(txt, laneX + laneW / 2, 96);
+}
+
+function demoDoor(x, y, w, h, c1, c2, big, small) {
+  var g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  ctx.globalAlpha = 0.75;
+  ctx.fillStyle = g; rr(x, y, w, h, 14); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; rr(x, y, w, h, 14); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.font = '900 30px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText(big, x + w / 2, y + h / 2 - 12);
+  ctx.font = '700 14px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillText(small, x + w / 2, y + h / 2 + 20);
+}
+
+function drawMenuScene() {
+  var cx = W / 2, cy = H * 0.78, R = 64, i, o;
+  for (i = 0; i < 40; i++) {
+    o = OFFS[i];
+    drawFigure(cx + o.x * R * 0.92, cy + o.y * R * 0.72 + Math.sin(G.time * 8 + o.ph) * 2.6, i === 0 ? 1.5 : 1, i === 0 ? '#fbbf24' : (i % 3 === 0 ? '#60a5fa' : '#38bdf8'));
+  }
+  ctx.font = '700 22px "Segoe UI Emoji","PingFang SC",sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('🐱', cx - 44, cy + 40);
+  ctx.fillText('🐶', cx + 46, cy + 42);
+  ctx.font = '800 16px "PingFang SC","Microsoft YaHei",sans-serif';
+  var label = '👥 666';
+  var tw = ctx.measureText(label).width;
+  ctx.fillStyle = 'rgba(15,23,42,0.8)'; rr(cx - tw / 2 - 12, cy - R - 44, tw + 24, 28, 14); ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.fillText(label, cx, cy - R - 30);
+  var gy = H * 0.34, gw = doorW(), h2 = 92;
+  demoDoor(laneX + 8, gy, gw, h2, '#3b82f6', '#1e40af', '+50', '人数');
+  demoDoor(laneX + 8 + laneW / 2 + 2, gy, gw, h2, '#ef4444', '#991b1b', '-30', '人数');
+  ctx.fillStyle = 'rgba(254,243,199,' + (0.5 + 0.4 * Math.sin(G.time * 4)).toFixed(3) + ')';
+  ctx.font = '900 20px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.fillText('↑ 冲进正确的门！', W / 2, H * 0.52);
+}
+
+function draw() {
+  drawBG();
+  if (G.state === 'menu') drawMenuScene();
+  else {
+    drawProgress();
+    drawGates();
+    drawBullets();
+    drawOrbs();
+    drawBoss();
+    drawCrowd();
+  }
+  drawParts();
+  drawFloats();
+}
+
+/* ================= 主循环 ================= */
+var last = performance.now();
+function loop(t) {
+  requestAnimationFrame(loop);
+  var dt = (t - last) / 1000;
+  last = t;
+  if (!(dt > 0)) dt = 0;
+  if (dt > 0.05) dt = 0.05;
+  if (!G.paused) { G.time += dt; step(dt); }
+  draw();
+}
+
+resize();
+window.addEventListener('resize', resize);
+goMenu();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

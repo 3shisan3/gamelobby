@@ -1,0 +1,11 @@
+{
+  "id": "thunder",
+  "name": "雷霆战机",
+  "category": "射击",
+  "tags": ["竖版射击", "弹幕", "BOSS战", "街机", "高分挑战"],
+  "desc": "竖版弹幕射击：升级火力、躲避弹雨、释放炸弹，每5波迎战BOSS冲击最高分！",
+  "version": "1.0.0",
+  "author": "GameLobby",
+  "emoji": "🚀",
+  "color": ["#38bdf8", "#4f46e5"]
+}
