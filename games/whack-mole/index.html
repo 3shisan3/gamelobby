@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>欢乐打地鼠 · 限时挑战</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; }
+body {
+  font-family:"PingFang SC","Microsoft YaHei","HarmonyOS Sans SC","Segoe UI",system-ui,-apple-system,sans-serif;
+  background:
+    radial-gradient(900px 620px at 50% -12%, rgba(132,204,22,.28), transparent 60%),
+    radial-gradient(760px 560px at 110% 115%, rgba(22,163,74,.30), transparent 58%),
+    linear-gradient(170deg, #14301c 0%, #1c4d2c 45%, #0b2413 100%);
+  color:#f7fee7;
+  overflow:hidden;
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:manipulation;
+  display:flex; align-items:center; justify-content:center;
+}
+#app { width:min(96vw,640px); display:flex; flex-direction:column; gap:10px; }
+#topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+#brand h1 {
+  font-size:clamp(24px,4vw,34px); font-weight:900; letter-spacing:2px; line-height:1.15;
+  background:linear-gradient(120deg,#d9f99d,#84cc16 55%,#16a34a);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 3px 10px rgba(132,204,22,.4));
+}
+#brand .sub { font-size:12px; color:#d9f99d; opacity:.8; margin-top:3px; letter-spacing:1px; }
+#stats { display:flex; gap:8px; flex-wrap:wrap; }
+.statbox {
+  min-width:70px; text-align:center; padding:7px 12px 6px; border-radius:14px;
+  background:rgba(247,254,231,.09); border:1px solid rgba(163,230,53,.3);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+.statbox .slabel { display:block; font-size:11px; letter-spacing:2px; color:#bef264; }
+.statbox .sval { display:block; font-size:20px; font-weight:800; line-height:1.25; color:#f7fee7; font-variant-numeric:tabular-nums; }
+.statbox.bump .sval { animation:bump .28s ease; }
+@keyframes bump { 40% { transform:scale(1.2); color:#d9f99d; } }
+.statbox.combo { opacity:.4; transition:opacity .2s ease, background .2s ease; }
+.statbox.combo.lit {
+  opacity:1; background:linear-gradient(130deg,#f59e0b,#ef4444);
+  border-color:rgba(255,255,255,.35); box-shadow:0 0 16px rgba(239,68,68,.5);
+}
+.statbox.combo.lit .slabel { color:#fef3c7; }
+.statbox.combo.lit .sval { color:#fff; }
+#actions { display:flex; gap:8px; }
+.btn {
+  appearance:none; border:none; cursor:pointer; font-family:inherit;
+  font-weight:700; font-size:14px; color:#f7fee7;
+  background:linear-gradient(140deg,#84cc16,#16a34a);
+  padding:9px 16px; border-radius:12px;
+  box-shadow:0 4px 14px rgba(22,163,74,.4), inset 0 1px 0 rgba(255,255,255,.35);
+  transition:transform .15s ease, filter .15s ease;
+}
+.btn:hover { transform:translateY(-2px); filter:brightness(1.07); }
+.btn:active { transform:scale(.95); }
+.btn.ghost { background:rgba(247,254,231,.12); border:1px solid rgba(163,230,53,.4); box-shadow:none; }
+.btn.big { font-size:17px; padding:12px 32px; border-radius:16px; }
+#time-bar { height:12px; border-radius:999px; background:rgba(255,255,255,.12); overflow:hidden; box-shadow:inset 0 2px 5px rgba(0,0,0,.35); }
+#time-fill {
+  height:100%; width:100%; border-radius:999px;
+  background:linear-gradient(90deg,#bef264,#84cc16 55%,#16a34a);
+  transition:width .12s linear;
+}
+#time-fill.low { background:linear-gradient(90deg,#fbbf24,#ef4444); animation:lowPulse .5s ease infinite alternate; }
+@keyframes lowPulse { to { filter:brightness(1.45); } }
+#field-wrap { display:flex; justify-content:center; }
+#field {
+  display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr);
+  gap:12px; padding:12px;
+  width:min(92vw, 520px, calc(100vh - 245px));
+  width:min(92vw, 520px, calc(100dvh - 245px));
+  aspect-ratio:1 / 1;
+  border-radius:24px;
+  background:linear-gradient(165deg, rgba(74,222,128,.10), rgba(20,83,45,.45));
+  box-shadow:0 20px 55px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.08), 0 0 0 1px rgba(163,230,53,.25);
+  --mole-fs:56px;
+}
+.hole {
+  position:relative; border-radius:18px;
+  background:linear-gradient(160deg, rgba(134,239,172,.16), rgba(21,128,61,.30));
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.25), inset 0 0 0 1px rgba(163,230,53,.18);
+}
+.mole-wrap { position:absolute; left:13%; right:13%; top:2%; bottom:22%; overflow:hidden; z-index:1; }
+.mole {
+  position:absolute; left:50%; bottom:0; z-index:1;
+  font-size:var(--mole-fs); line-height:1;
+  transform:translate(-50%,115%);
+  transition:transform .14s cubic-bezier(.3,1.35,.55,1);
+  will-change:transform;
+}
+.hole.up .mole { transform:translate(-50%,0); }
+.pit {
+  position:absolute; left:9%; right:9%; bottom:5%; height:22%; border-radius:50%; z-index:2;
+  background:radial-gradient(ellipse at 50% 28%, #4d3520 0%, #2a1a0a 60%, #150c03 100%);
+  box-shadow:inset 0 8px 14px rgba(0,0,0,.7), 0 3px 0 rgba(255,255,255,.07);
+}
+.mface { display:block; position:relative; }
+.mole.gold { filter:drop-shadow(0 0 10px rgba(250,204,21,.95)); }
+.mole.gold .mface::after {
+  content:'✨'; position:absolute; top:-10px; right:-12px; font-size:.45em;
+  animation:twinkle .7s ease infinite alternate;
+}
+@keyframes twinkle { from { transform:scale(.8); opacity:.7; } to { transform:scale(1.15); opacity:1; } }
+.mole.bomb .mface { animation:wobble .5s ease-in-out infinite alternate; }
+@keyframes wobble { from { transform:rotate(-12deg); } to { transform:rotate(12deg); } }
+.mole.whacked .mface { animation:squash .2s ease-out forwards; }
+@keyframes squash { 35% { transform:scale(1.35,.62); } 100% { transform:scale(1,1); } }
+.mole.boom .mface { animation:boom .32s ease-out forwards; }
+@keyframes boom { 30% { transform:scale(1.55); filter:brightness(1.8); } 100% { transform:scale(.1); opacity:0; } }
+#app.shake { animation:shakeA .45s ease; }
+@keyframes shakeA {
+  10% { transform:translate(-9px,3px) rotate(-.6deg); }
+  25% { transform:translate(8px,-4px) rotate(.6deg); }
+  45% { transform:translate(-7px,2px); }
+  65% { transform:translate(6px,-2px); }
+  85% { transform:translate(-3px,1px); }
+}
+#flash {
+  position:fixed; inset:0; z-index:55; pointer-events:none; opacity:0;
+  background:radial-gradient(circle at 50% 45%, rgba(239,68,68,.45), rgba(239,68,68,.15) 55%, transparent 78%);
+}
+#flash.on { animation:redflash .4s ease-out; }
+@keyframes redflash { 0% { opacity:1; } 100% { opacity:0; } }
+#hammer {
+  position:fixed; left:-120px; top:-120px; z-index:65; pointer-events:none;
+  font-size:46px; opacity:0;
+  filter:drop-shadow(0 5px 10px rgba(0,0,0,.4));
+}
+body.playing #hammer { opacity:1; }
+body.playing { cursor:none; }
+body.playing .overlay, body.playing .panel { cursor:auto; }
+.hspan { display:block; transform:rotate(38deg); }
+#hammer.swing .hspan { animation:swingA .16s ease-out; }
+@keyframes swingA { 35% { transform:rotate(-52deg) translate(5px,7px); } 100% { transform:rotate(38deg); } }
+.fscore {
+  position:fixed; z-index:66; font-weight:900; font-size:22px; pointer-events:none;
+  text-shadow:0 2px 6px rgba(0,0,0,.5); animation:floatUp .8s ease-out forwards;
+}
+.fscore.good { color:#d9f99d; }
+.fscore.gold { color:#fde047; font-size:26px; }
+.fscore.bad { color:#fca5a5; font-size:26px; }
+@keyframes floatUp {
+  0% { transform:translate(-50%,0) scale(.6); opacity:0; }
+  15% { transform:translate(-50%,-12px) scale(1.15); opacity:1; }
+  100% { transform:translate(-50%,-64px) scale(1); opacity:0; }
+}
+.burst { position:fixed; z-index:66; font-size:36px; pointer-events:none; animation:burstA .5s ease-out forwards; }
+@keyframes burstA {
+  0% { transform:translate(-50%,-50%) scale(.4); opacity:.2; }
+  30% { transform:translate(-50%,-50%) scale(1.25); opacity:1; }
+  100% { transform:translate(-50%,-50%) scale(1); opacity:0; }
+}
+#hint { text-align:center; font-size:12.5px; color:#bef264; opacity:.75; letter-spacing:1px; }
+.overlay {
+  position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:20px;
+  background:rgba(8,26,13,.62); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity .28s ease, visibility .28s ease;
+}
+.overlay.show { opacity:1; visibility:visible; pointer-events:auto; }
+.panel {
+  width:min(92vw,450px); text-align:center; color:#14532d;
+  background:linear-gradient(165deg,#f7fee7,#ecfccb 55%,#d9f99d);
+  border-radius:26px; padding:30px 30px 28px;
+  box-shadow:0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(163,230,53,.5);
+  transform:translateY(16px) scale(.94);
+  transition:transform .3s cubic-bezier(.3,1.4,.6,1);
+}
+.overlay.show .panel { transform:translateY(0) scale(1); }
+.panel .emoji { font-size:54px; line-height:1; filter:drop-shadow(0 6px 14px rgba(22,163,74,.35)); }
+.panel h2 { font-size:29px; font-weight:900; margin:10px 0 4px; color:#166534; letter-spacing:2px; }
+.panel .lead { font-size:14px; color:#15803d; opacity:.85; }
+.rules { margin:16px 0 20px; text-align:left; display:grid; gap:9px; font-size:14.5px; line-height:1.55; color:#14532d; }
+.rules b { color:#166534; }
+.row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+.panel .btn { box-shadow:0 6px 18px rgba(22,163,74,.4); }
+.panel .btn.ghost { background:#fff; color:#166534; border:1px solid #bbe877; box-shadow:0 3px 10px rgba(21,128,61,.15); }
+.bigscore { font-size:42px; font-weight:900; color:#15803d; margin:8px 0 2px; font-variant-numeric:tabular-nums; }
+.subscore { font-size:14px; color:#166534; opacity:.85; margin-bottom:14px; }
+.record-badge {
+  display:inline-block; background:linear-gradient(120deg,#84cc16,#16a34a); color:#fff;
+  font-size:12.5px; font-weight:800; letter-spacing:1px; padding:4px 14px; border-radius:999px;
+  margin:6px 0 2px; box-shadow:0 4px 12px rgba(22,163,74,.45);
+  animation:badgeFloat .7s ease infinite alternate;
+}
+@keyframes badgeFloat { from { transform:scale(1); } to { transform:scale(1.08); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div id="brand">
+      <h1>🔨 欢乐打地鼠</h1>
+      <div class="sub">限时 30 秒 · 手速决定一切</div>
+    </div>
+    <div id="stats">
+      <div class="statbox" id="score-box"><span class="slabel">得分</span><span class="sval" id="score">0</span></div>
+      <div class="statbox"><span class="slabel">时间</span><span class="sval" id="time">30.0</span></div>
+      <div class="statbox combo" id="combo-box"><span class="slabel">连击</span><span class="sval" id="combo-n">×0</span></div>
+      <div class="statbox"><span class="slabel">最高分</span><span class="sval" id="best">0</span></div>
+    </div>
+    <div id="actions">
+      <button class="btn ghost" id="btn-pause">⏸ 暂停</button>
+    </div>
+  </div>
+  <div id="time-bar"><div id="time-fill"></div></div>
+  <div id="field-wrap"><div id="field"></div></div>
+  <div id="hint">🖱️ 点击敲击 · ⌨️ 数字键 1-9 · ⏯ P / Esc 暂停 · 🔥 3 秒内连击有加成</div>
+</div>
+<div id="hammer"><span class="hspan">🔨</span></div>
+<div id="flash"></div>
+
+<div class="overlay show" id="ov-start">
+  <div class="panel">
+    <div class="emoji">🔨</div>
+    <h2>欢乐打地鼠</h2>
+    <div class="lead">30 秒限时，敲得越快分越高！</div>
+    <div class="rules">
+      <p>🐹 敲中普通地鼠 <b>+10</b>，金光闪闪的金鼠 <b>+30</b></p>
+      <p>💣 炸弹千万别碰，点中 <b>-20</b> 还会屏幕震动！</p>
+      <p>🔥 <b>3 秒内</b>连续命中触发连击，连击数越大加成越多</p>
+      <p>⏱ 地鼠停留时间会越来越短，眼疾手快才是王道</p>
+      <p>⌨️ 也支持数字键 <b>1-9</b> 对应九个地洞敲击</p>
+    </div>
+    <button class="btn big" id="btn-start">开始游戏</button>
+  </div>
+</div>
+
+<div class="overlay" id="ov-pause">
+  <div class="panel">
+    <div class="emoji">⏸️</div>
+    <h2>已暂停</h2>
+    <div class="subscore">地鼠们已暂时归位，倒计时冻结</div>
+    <div class="row">
+      <button class="btn big" id="btn-resume">继续游戏</button>
+      <button class="btn ghost" id="btn-restart-w">重新开始</button>
+      <button class="btn ghost" id="btn-menu-w">返回菜单</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-over">
+  <div class="panel">
+    <div class="emoji" id="end-emoji">🏆</div>
+    <h2 id="end-title">时间到！</h2>
+    <div class="record-badge" id="end-record" style="display:none">🏅 新纪录！</div>
+    <div class="bigscore" id="end-score">0</div>
+    <div class="subscore" id="end-sub">历史最高分：0</div>
+    <div class="row">
+      <button class="btn big" id="btn-again">再来一局</button>
+      <button class="btn ghost" id="btn-menu2">返回菜单</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const $=function(id){ return document.getElementById(id); };
+const appEl=$('app'), fieldEl=$('field'), hammerEl=$('hammer'), flashEl=$('flash');
+const scoreEl=$('score'), timeEl=$('time'), bestEl=$('best'), scoreBox=$('score-box');
+const comboBox=$('combo-box'), comboN=$('combo-n'), timeFill=$('time-fill');
+const ovStart=$('ov-start'), ovPause=$('ov-pause'), ovOver=$('ov-over');
+const TOTAL_TIME=30, COMBO_MS=3000;
+
+let phase='menu';
+let score=0, best=0, timeLeft=TOTAL_TIME;
+let combo=0, lastHit=0;
+let spawnTimer=0, tickInt=0;
+let recordBase=0;
+const holes=[];
+
+function store(k,v){ try{ localStorage.setItem(k,v); }catch(err){} }
+function load(k){ try{ return localStorage.getItem(k); }catch(err){ return null; } }
+function show(el){ el.classList.add('show'); }
+function hide(el){ el.classList.remove('show'); }
+
+best=parseInt(load('gl_whack-mole_best')||'0',10)||0;
+bestEl.textContent=String(best);
+
+for(let i=0;i<9;i++){
+  const hole=document.createElement('div');
+  hole.className='hole';
+  const wrap=document.createElement('div'); wrap.className='mole-wrap';
+  const mole=document.createElement('div'); mole.className='mole';
+  const face=document.createElement('span'); face.className='mface';
+  face.textContent='🐹';
+  mole.appendChild(face);
+  wrap.appendChild(mole);
+  const pit=document.createElement('div'); pit.className='pit';
+  hole.appendChild(wrap);
+  hole.appendChild(pit);
+  hole.addEventListener('pointerdown',function(e){ attemptWhack(i,e.clientX,e.clientY); });
+  fieldEl.appendChild(hole);
+  holes.push({el:hole,mole:mole,face:face,entity:null,up:false,timers:[]});
+}
+
+function fitMoles(){
+  const h=holes[0]&&holes[0].el;
+  if(!h) return;
+  const w=h.getBoundingClientRect().width;
+  if(w>0) fieldEl.style.setProperty('--mole-fs',Math.round(w*0.5)+'px');
+}
+window.addEventListener('resize',fitMoles);
+fitMoles();
+
+function clearHoleTimers(h){
+  h.timers.forEach(function(t){ clearTimeout(t); });
+  h.timers=[];
+}
+function resetHoles(){
+  holes.forEach(function(h){
+    clearHoleTimers(h);
+    h.entity=null; h.up=false;
+    h.el.classList.remove('up');
+    h.mole.className='mole';
+  });
+}
+function paintScore(){
+  scoreEl.textContent=String(score);
+  scoreBox.classList.remove('bump');
+  void scoreBox.offsetWidth;
+  scoreBox.classList.add('bump');
+}
+function paintTime(){
+  timeEl.textContent=timeLeft.toFixed(1);
+  timeFill.style.width=(timeLeft/TOTAL_TIME*100)+'%';
+  timeFill.classList.toggle('low',timeLeft<10);
+}
+function paintCombo(){
+  if(combo>=2){
+    comboN.textContent='×'+combo;
+    comboBox.classList.add('lit');
+    comboBox.classList.remove('bump');
+    void comboBox.offsetWidth;
+    comboBox.classList.add('bump');
+  }else{
+    comboN.textContent='×0';
+    comboBox.classList.remove('lit');
+  }
+}
+function floatText(x,y,text,cls){
+  const s=document.createElement('span');
+  s.className='fscore '+cls;
+  s.textContent=text;
+  s.style.left=x+'px';
+  s.style.top=y+'px';
+  document.body.appendChild(s);
+  window.setTimeout(function(){ s.remove(); },820);
+}
+function burst(x,y,glyph){
+  const s=document.createElement('span');
+  s.className='burst';
+  s.textContent=glyph;
+  s.style.left=x+'px';
+  s.style.top=(y-8)+'px';
+  document.body.appendChild(s);
+  window.setTimeout(function(){ s.remove(); },520);
+}
+function shakeScreen(){
+  appEl.classList.remove('shake');
+  void appEl.offsetWidth;
+  appEl.classList.add('shake');
+  window.setTimeout(function(){ appEl.classList.remove('shake'); },480);
+}
+function flashRed(){
+  flashEl.classList.remove('on');
+  void flashEl.offsetWidth;
+  flashEl.classList.add('on');
+}
+function moveHammer(x,y){
+  hammerEl.style.left=x+'px';
+  hammerEl.style.top=y+'px';
+}
+function swingHammer(){
+  hammerEl.classList.remove('swing');
+  void hammerEl.offsetWidth;
+  hammerEl.classList.add('swing');
+}
+
+function retract(i,delay){
+  const h=holes[i];
+  const t1=window.setTimeout(function(){
+    h.up=false;
+    h.el.classList.remove('up');
+    const t2=window.setTimeout(function(){
+      h.entity=null;
+      h.mole.className='mole';
+    },180);
+    h.timers.push(t2);
+  },delay);
+  h.timers.push(t1);
+}
+
+function spawnOne(){
+  if(phase!=='play') return;
+  const free=[];
+  holes.forEach(function(h,i){ if(!h.entity) free.push(i); });
+  if(!free.length) return;
+  const i=free[Math.floor(Math.random()*free.length)];
+  const h=holes[i];
+  const prog=1-timeLeft/TOTAL_TIME;
+  const r=Math.random();
+  const type=r<0.14?'bomb':(r<0.26?'gold':'normal');
+  h.entity={type:type,hit:false};
+  h.mole.className='mole'+(type==='gold'?' gold':(type==='bomb'?' bomb':''));
+  h.face.textContent=type==='bomb'?'💣':'🐹';
+  h.up=true;
+  h.el.classList.add('up');
+  const stay=1150-prog*520+Math.random()*140;
+  const tm=window.setTimeout(function(){
+    if(h.entity&&!h.entity.hit) retract(i,0);
+  },stay);
+  h.timers.push(tm);
+}
+
+function scheduleSpawn(){
+  if(phase!=='play') return;
+  const prog=1-timeLeft/TOTAL_TIME;
+  const delay=Math.max(300,780-prog*380+Math.random()*180);
+  spawnTimer=window.setTimeout(function(){
+    if(phase!=='play') return;
+    spawnOne();
+    if(timeLeft<15&&Math.random()<0.3) spawnOne();
+    scheduleSpawn();
+  },delay);
+}
+
+function attemptWhack(i,x,y){
+  if(phase!=='play') return;
+  const h=holes[i];
+  if(!h.up||!h.entity||h.entity.hit) return;
+  const e=h.entity;
+  e.hit=true;
+  if(e.type==='bomb'){
+    score=Math.max(0,score-20);
+    combo=0;
+    paintScore();
+    paintCombo();
+    h.mole.classList.add('boom');
+    burst(x,y,'💥');
+    floatText(x,y-18,'-20','bad');
+    shakeScreen();
+    flashRed();
+    retract(i,240);
+  }else{
+    const now=Date.now();
+    combo=(now-lastHit<=COMBO_MS)?combo+1:1;
+    lastHit=now;
+    const base=e.type==='gold'?30:10;
+    const bonus=(combo-1)*5;
+    const gain=base+bonus;
+    score+=gain;
+    paintScore();
+    paintCombo();
+    h.mole.classList.add('whacked');
+    burst(x,y,e.type==='gold'?'🌟':'💥');
+    floatText(x,y-18,'+'+gain,e.type==='gold'?'gold':'good');
+    retract(i,160);
+  }
+}
+
+function startGame(){
+  clearTimeout(spawnTimer);
+  score=0; timeLeft=TOTAL_TIME; combo=0; lastHit=0;
+  recordBase=best;
+  resetHoles();
+  paintScore(); paintTime(); paintCombo();
+  hide(ovStart); hide(ovPause); hide(ovOver);
+  phase='play';
+  document.body.classList.add('playing');
+  clearInterval(tickInt);
+  tickInt=window.setInterval(function(){
+    if(phase!=='play') return;
+    timeLeft=Math.max(0,timeLeft-0.1);
+    paintTime();
+    if(combo>0&&Date.now()-lastHit>COMBO_MS){ combo=0; paintCombo(); }
+    if(timeLeft<=0) endGame();
+  },100);
+  scheduleSpawn();
+}
+
+function pauseGame(){
+  if(phase!=='play') return;
+  phase='pause';
+  clearTimeout(spawnTimer);
+  resetHoles();
+  document.body.classList.remove('playing');
+  show(ovPause);
+}
+function resumeGame(){
+  if(phase!=='pause') return;
+  phase='play';
+  hide(ovPause);
+  document.body.classList.add('playing');
+  scheduleSpawn();
+}
+function endGame(){
+  phase='over';
+  clearInterval(tickInt);
+  clearTimeout(spawnTimer);
+  resetHoles();
+  document.body.classList.remove('playing');
+  const isRec=score>recordBase&&score>0;
+  if(score>best){
+    best=score;
+    store('gl_whack-mole_best',String(best));
+    bestEl.textContent=String(best);
+  }
+  let emoji='🐹', title='时间到！地鼠在偷笑~';
+  if(score>=500){ emoji='🏆'; title='打地鼠大师！'; }
+  else if(score>=300){ emoji='🥇'; title='手速惊人！'; }
+  else if(score>=150){ emoji='🥈'; title='渐入佳境！'; }
+  else if(score>0){ emoji='🥉'; title='再接再厉！'; }
+  $('end-emoji').textContent=emoji;
+  $('end-title').textContent=title;
+  $('end-score').textContent=String(score);
+  $('end-sub').textContent='历史最高分：'+best;
+  $('end-record').style.display=isRec?'inline-block':'none';
+  show(ovOver);
+}
+function goMenu(){
+  phase='menu';
+  clearInterval(tickInt);
+  clearTimeout(spawnTimer);
+  resetHoles();
+  document.body.classList.remove('playing');
+  score=0; timeLeft=TOTAL_TIME; combo=0;
+  paintScore(); paintTime(); paintCombo();
+  hide(ovPause); hide(ovOver);
+  show(ovStart);
+}
+
+document.addEventListener('pointermove',function(e){ moveHammer(e.clientX,e.clientY); });
+document.addEventListener('pointerdown',function(e){
+  moveHammer(e.clientX,e.clientY);
+  if(phase==='play') swingHammer();
+});
+document.addEventListener('keydown',function(e){
+  if(e.code==='KeyP'||e.code==='Escape'){
+    if(phase==='play') pauseGame();
+    else if(phase==='pause') resumeGame();
+    return;
+  }
+  if(phase!=='play') return;
+  const m=/^Digit([1-9])$/.exec(e.code);
+  if(m){
+    const i=parseInt(m[1],10)-1;
+    const r=holes[i].el.getBoundingClientRect();
+    const x=r.left+r.width/2, y=r.top+r.height*0.45;
+    moveHammer(x,y);
+    swingHammer();
+    attemptWhack(i,x,y);
+  }
+});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden&&phase==='play') pauseGame();
+});
+
+$('btn-start').addEventListener('click',startGame);
+$('btn-pause').addEventListener('click',function(){
+  if(phase==='play') pauseGame();
+  else if(phase==='pause') resumeGame();
+});
+$('btn-resume').addEventListener('click',resumeGame);
+$('btn-restart-w').addEventListener('click',startGame);
+$('btn-menu-w').addEventListener('click',goMenu);
+$('btn-again').addEventListener('click',startGame);
+$('btn-menu2').addEventListener('click',goMenu);
+})();
+</script>
+</body>
+</html>

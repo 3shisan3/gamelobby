@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>黑白棋</title>
+<style>
+:root{--bg:#f3f1ec;--fg:#222;--muted:#777;--board:#2e7d4f;--line:#1f5c39;--card:#fff;--btn:#e4e0d6;--accent:#2e7d4f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1b1a;--fg:#eee;--muted:#999;--board:#25663f;--line:#173f27;--card:#262826;--btn:#383a37;--accent:#4caf78}}
+:root[data-theme="dark"]{--bg:#1a1b1a;--fg:#eee;--muted:#999;--board:#25663f;--line:#173f27;--card:#262826;--btn:#383a37;--accent:#4caf78}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;align-items:center;
+padding:calc(16px + env(safe-area-inset-top,0px)) 12px calc(28px + env(safe-area-inset-bottom,0px))}
+h1{font-size:22px;margin:4px 0 12px}
+.bar{display:flex;gap:10px;width:min(92vw,480px);margin-bottom:10px}
+.score{flex:1;background:var(--card);border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:8px;border:2px solid transparent;font-size:15px}
+.score.on{border-color:var(--accent)}
+.score b{font-size:22px;margin-left:auto}
+.dot{width:20px;height:20px;border-radius:50%;flex:none}
+.dot.b{background:#111;box-shadow:inset 0 -2px 3px #555}
+.dot.w{background:#f5f5f5;box-shadow:inset 0 -2px 3px #bbb}
+#msg{min-height:24px;margin-bottom:10px;color:var(--muted);font-size:15px;text-align:center}
+#board{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;background:var(--line);padding:2px;border-radius:8px;width:min(92vw,480px);aspect-ratio:1}
+.c{background:var(--board);border:0;padding:0;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.d{width:84%;height:84%;border-radius:50%;transition:transform .35s,background .35s;box-shadow:0 2px 4px rgba(0,0,0,.4)}
+.d.b{background:#111}.d.w{background:#f5f5f5}
+.d.flip{animation:f .35s}
+@keyframes f{50%{transform:scaleX(.1)}}
+.hint{width:22%;height:22%;border-radius:50%;background:rgba(255,255,255,.4)}
+.last::after{content:"";position:absolute;width:12%;height:12%;border-radius:50%;background:#e53935;top:50%;left:50%;transform:translate(-50%,-50%)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;justify-content:center;width:min(92vw,480px)}
+button.t,select{background:var(--btn);color:var(--fg);border:0;border-radius:10px;padding:10px 16px;font-size:15px;cursor:pointer}
+button.t:active{opacity:.7}
+label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>黑白棋 Othello</h1>
+<div class="bar">
+  <div class="score" id="sb"><span class="dot b"></span>黑<b id="nb">2</b></div>
+  <div class="score" id="sw"><span class="dot w"></span>白<b id="nw">2</b></div>
+</div>
+<div id="msg"></div>
+<div id="board"></div>
+<div class="ctl">
+  <select id="mode">
+    <option value="ai2">人机(困难)</option>
+    <option value="ai1">人机(简单)</option>
+    <option value="pvp">双人对战</option>
+  </select>
+  <button class="t" id="undo">悔棋</button>
+  <button class="t" id="restart">重新开始</button>
+  <label><input type="checkbox" id="hint" checked>提示</label>
+</div>
+<script>
+const DIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const W=[[100,-20,10,5,5,10,-20,100],[-20,-50,-2,-2,-2,-2,-50,-20],[10,-2,1,1,1,1,-2,10],[5,-2,1,0,0,1,-2,5],[5,-2,1,0,0,1,-2,5],[10,-2,1,1,1,1,-2,10],[-20,-50,-2,-2,-2,-2,-50,-20],[100,-20,10,5,5,10,-20,100]].flat();
+let board,turn,hist,last,over,busy=false;
+const $=id=>document.getElementById(id);
+const boardEl=$('board');
+
+function flips(b,i,p){
+  if(b[i])return[];
+  const r=i>>3,c=i&7,out=[];
+  for(const[dr,dc]of DIRS){
+    let y=r+dr,x=c+dc;const t=[];
+    while(y>=0&&y<8&&x>=0&&x<8&&b[y*8+x]===-p){t.push(y*8+x);y+=dr;x+=dc}
+    if(t.length&&y>=0&&y<8&&x>=0&&x<8&&b[y*8+x]===p)out.push(...t);
+  }
+  return out;
+}
+function moves(b,p){const m=[];for(let i=0;i<64;i++)if(flips(b,i,p).length)m.push(i);return m}
+function play(b,i,p){const f=flips(b,i,p);const n=b.slice();n[i]=p;f.forEach(k=>n[k]=p);return n}
+function count(b){let x=0,o=0;for(const v of b){if(v===1)x++;else if(v===-1)o++}return[x,o]}
+
+function init(){
+  board=Array(64).fill(0);
+  board[27]=board[36]=-1;board[28]=board[35]=1;
+  turn=1;hist=[];last=-1;over=false;busy=false;
+  $('msg').textContent='';
+  render([]);after();
+}
+function render(flipped){
+  const mv=$('hint').checked&&!over&&!aiTurn()?moves(board,turn):[];
+  boardEl.innerHTML='';
+  for(let i=0;i<64;i++){
+    const c=document.createElement('button');
+    c.className='c'+(i===last?' last':'');
+    c.setAttribute('aria-label','格子 '+(i>>3)+1+','+((i&7)+1));
+    if(board[i]){
+      const d=document.createElement('div');
+      d.className='d '+(board[i]===1?'b':'w')+(flipped.includes(i)?' flip':'');
+      c.appendChild(d);
+    }else if(mv.includes(i)){
+      const h=document.createElement('div');h.className='hint';c.appendChild(h);
+    }
+    c.onclick=()=>click(i);
+    boardEl.appendChild(c);
+  }
+  const[b,w]=count(board);
+  $('nb').textContent=b;$('nw').textContent=w;
+  $('sb').classList.toggle('on',!over&&turn===1);
+  $('sw').classList.toggle('on',!over&&turn===-1);
+}
+const aiTurn=()=>$('mode').value!=='pvp'&&turn===-1;
+const name=p=>p===1?'黑':'白';
+
+function click(i){
+  if(over||busy||aiTurn())return;
+  if(!flips(board,i,turn).length)return;
+  doMove(i);
+}
+function doMove(i){
+  hist.push({board:board.slice(),turn,last});
+  const f=flips(board,i,turn);
+  board=play(board,i,turn);last=i;turn=-turn;
+  render(f);after();
+}
+function after(){
+  if(over)return;
+  const m=moves(board,turn);
+  if(!m.length){
+    if(!moves(board,-turn).length){
+      over=true;const[b,w]=count(board);
+      $('msg').textContent=b===w?`平局 ${b}:${w}`:`游戏结束,${b>w?'黑':'白'}方获胜 ${b}:${w}`;
+      render([]);return;
+    }
+    $('msg').textContent=`${name(turn)}方无子可下,跳过`;
+    turn=-turn;render([]);
+    setTimeout(after,600);return;
+  }
+  $('msg').textContent=`轮到${name(turn)}方`+(aiTurn()?'(电脑思考中…)':'');
+  render([]);
+  if(aiTurn()){busy=true;setTimeout(()=>{busy=false;if(!over&&aiTurn())doMove(aiPick())},450)}
+}
+
+function evalB(b){
+  let s=0;for(let i=0;i<64;i++)s+=b[i]*-1*W[i]; // 白方视角
+  s+=(moves(b,-1).length-moves(b,1).length)*6;
+  return s;
+}
+function search(b,p,d,a,be){ // 白(-1)为最大化
+  const m=moves(b,p);
+  if(d===0)return evalB(b);
+  if(!m.length){
+    if(!moves(b,-p).length){const[x,o]=count(b);return(o-x)*1000}
+    return search(b,-p,d-1,a,be);
+  }
+  if(p===-1){let v=-1e9;for(const i of m){v=Math.max(v,search(play(b,i,p),-p,d-1,a,be));a=Math.max(a,v);if(a>=be)break}return v}
+  let v=1e9;for(const i of m){v=Math.min(v,search(play(b,i,p),-p,d-1,a,be));be=Math.min(be,v);if(a>=be)break}return v;
+}
+function aiPick(){
+  const m=moves(board,-1);
+  if($('mode').value==='ai1')return m.reduce((a,b)=>flips(board,b,-1).length>flips(board,a,-1).length?b:a);
+  let best=m[0],bv=-1e9;
+  for(const i of m){const v=search(play(board,i,-1),1,4,-1e9,1e9);if(v>bv){bv=v;best=i}}
+  return best;
+}
+
+$('undo').onclick=()=>{
+  if(busy||!hist.length)return;
+  const steps=$('mode').value==='pvp'?1:2;
+  for(let k=0;k<steps&&hist.length;k++){const h=hist.pop();board=h.board;turn=h.turn;last=h.last}
+  over=false;render([]);
+  $('msg').textContent=`轮到${name(turn)}方`;
+  if(aiTurn())after();
+};
+$('restart').onclick=init;
+$('mode').onchange=init;
+$('hint').onchange=()=>render([]);
+init();
+</script>
+</body>
+</html>

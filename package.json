@@ -1,0 +1,14 @@
+{
+  "name": "gamelobby",
+  "version": "1.0.0",
+  "description": "多源小游戏大厅：安装/卸载/多源下载、热加载、开发者中心，内置 16 款自研小游戏，零依赖 Node 实现",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tools/selftest.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

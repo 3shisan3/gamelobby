@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>游戏大厅</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🎮</span>
+    <div><h1>游戏大厅</h1><p>多源小游戏中心</p></div>
+  </div>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="搜索游戏名称 / 标签…" autocomplete="off">
+  </div>
+  <div class="top-actions">
+    <button class="btn ghost" id="btnRefresh" title="重新加载游戏列表">⟳ 刷新</button>
+    <button class="btn ghost" id="btnDevkit" title="第三方游戏导入与接入规范">开发者</button>
+    <button class="btn primary" id="btnSources">源管理</button>
+  </div>
+</header>
+
+<div id="featured" class="featured" hidden></div>
+
+<nav id="chips" class="chips"></nav>
+<div id="stats" class="stats"></div>
+
+<main>
+  <section id="grid" class="grid"></section>
+  <div id="empty" class="empty" hidden>
+    <div class="empty-icon">🕹️</div>
+    <h2>还没有可用的游戏</h2>
+    <p>点击右上角「源管理」添加游戏源，或在 games / extra-games 目录放入游戏文件夹。</p>
+  </div>
+  <div id="serverDown" class="empty" hidden>
+    <div class="empty-icon">⚠️</div>
+    <h2>无法连接服务端</h2>
+    <p>请在 game-lobby 目录运行 <code>node server.js</code>，然后刷新本页面。</p>
+  </div>
+</main>
+
+<footer class="footer">GameLobby · 本地游戏大厅 · <span id="srvTime"></span></footer>
+
+<!-- 游戏窗口 -->
+<div class="modal" id="gameModal" hidden>
+  <div class="game-window">
+    <div class="game-bar">
+      <span id="gmTitle">游戏</span>
+      <div class="game-bar-actions">
+        <button class="btn ghost" id="gmReload" title="重新加载游戏文件（开发调试用，无需重启）">⟳ 重载</button>
+        <button class="btn ghost" id="gmFullscreen">⛶ 全屏</button>
+        <button class="btn ghost" id="gmClose">✕ 关闭</button>
+      </div>
+    </div>
+    <iframe id="gmFrame" title="游戏窗口" src="about:blank"></iframe>
+  </div>
+</div>
+
+<!-- 源管理 -->
+<div class="modal" id="srcModal" hidden>
+  <div class="panel">
+    <div class="panel-head">
+      <h2>游戏源管理</h2>
+      <button class="btn ghost" id="srcClose">✕</button>
+    </div>
+    <p class="hint">源 = 游戏的下载来源。支持「本地目录」与「HTTP 清单」两种类型；安装时会将游戏复制/下载到本机 games 目录。</p>
+    <div id="srcList" class="src-list"></div>
+    <div class="src-add">
+      <h3>添加源</h3>
+      <div class="src-form">
+        <select id="srcType">
+          <option value="local-dir">本地目录源</option>
+          <option value="http">HTTP 清单源</option>
+        </select>
+        <input id="srcName" placeholder="源名称，如：我的收藏">
+        <input id="srcValue" placeholder="本地目录路径（如 D:\mygames 或 ./mygames）">
+        <button class="btn primary" id="srcAdd">添加</button>
+      </div>
+      <p class="hint">HTTP 清单格式：<code>{"name":"源名","games":[{"id":"xxx","meta":{...game.json 内容...},"files":[{"path":"index.html","url":"https://…/index.html"}]}]}</code></p>
+    </div>
+  </div>
+</div>
+
+<!-- 开发者中心 -->
+<div class="modal" id="devkitModal" hidden>
+  <div class="panel">
+    <div class="panel-head">
+      <h2>开发者中心</h2>
+      <button class="btn ghost" id="devkitClose">✕</button>
+    </div>
+    <p class="hint">第三方游戏按「接入规范」打包后即可引入大厅。游戏目录采用<b>热加载</b>：导入或修改文件后无需重启，大厅列表自动刷新；开发中可在游戏窗口点「⟳ 重载」立即看到改动。</p>
+    <div class="dk-section">
+      <h3>① 导入 ZIP 包</h3>
+      <p class="hint">把游戏文件夹（含 index.html + game.json）压缩为 zip 上传；zip 内是单层根文件夹也能自动识别。</p>
+      <div class="dk-row">
+        <input type="file" id="zipFile" accept=".zip">
+        <label class="chk"><input type="checkbox" id="zipForce"> 覆盖同名</label>
+      </div>
+    </div>
+    <div class="dk-section">
+      <h3>② 从本地路径导入</h3>
+      <p class="hint">填一个文件夹路径：若它本身含 index.html 则导入为单个游戏；否则扫描其下所有含 index.html 的子文件夹批量导入。</p>
+      <div class="dk-row">
+        <input id="pathValue" placeholder="如 D:\mygame 或 E:\games\合集">
+        <label class="chk"><input type="checkbox" id="pathForce"> 覆盖同名</label>
+        <button class="btn primary" id="pathImport">导入</button>
+      </div>
+    </div>
+    <div class="dk-section">
+      <h3>③ 接入规范</h3>
+      <div class="dk-spec">
+        <p><b>目录结构：</b><code>游戏id/index.html</code> + <code>游戏id/game.json</code></p>
+        <p><b>index.html：</b>单文件、CSS/JS 全部内联、零外部请求（无 CDN/外链图片）、界面中文、自适应窗口、有开始/结束浮层、最高分 localStorage 前缀 <code>gl_&lt;id&gt;_best</code></p>
+        <p><b>game.json：</b><code>{ "id", "name", "category"(益智|棋类|射击|休闲|广告小游戏|自定), "tags", "desc"(≤50字), "version", "author", "emoji", "color":["#主色","#辅色"] }</code></p>
+        <p><b>发布方式：</b>ZIP 上传 / 本地路径导入 / 投放到任意源目录 / HTTP 清单源（格式见 README）</p>
+      </div>
+    </div>
+    <div class="dk-section">
+      <h3>④ 开发模板</h3>
+      <p class="hint">下载模板包（含可运行的示例游戏 + game.json + 开发指南），改造成你自己的游戏后按 ① 导入。</p>
+      <a class="btn download" href="/api/devkit" download="gamelobby-devkit.zip">⬇ 下载模板包</a>
+    </div>
+  </div>
+</div>
+
+<!-- 确认弹窗 -->
+<div class="modal" id="confirmModal" hidden>
+  <div class="panel small">
+    <h2 id="confirmText">确认？</h2>
+    <div class="confirm-actions">
+      <button class="btn ghost" id="confirmNo">取消</button>
+      <button class="btn danger" id="confirmYes">确认</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+<script src="/app.js"></script>
+</body>
+</html>

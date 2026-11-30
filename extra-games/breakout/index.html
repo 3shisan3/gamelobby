@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>打砖块</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden}
+body{background:radial-gradient(1300px 900px at 50% -10%,#1c2a5e 0%,#0c1230 55%,#070a1a 100%);font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+#frame{position:relative;border-radius:14px}
+#game{display:block;border-radius:14px;background:#0d1330;box-shadow:0 24px 70px rgba(14,165,233,.20),0 0 0 1px rgba(148,163,184,.25);touch-action:none;cursor:none}
+.overlay{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(6,9,22,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:14px}
+.overlay.hidden{display:none}
+.panel{width:min(88%,460px);max-height:94%;overflow:auto;background:linear-gradient(165deg,rgba(30,41,89,.97),rgba(15,21,48,.97));border:1px solid rgba(148,163,184,.35);border-radius:18px;padding:26px 28px;text-align:center;color:#e2e8f0;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.panel h1{font-size:36px;letter-spacing:8px;margin-bottom:8px;font-weight:800}
+.panel h1 .ico{margin-right:8px}
+.gt{background:linear-gradient(90deg,#38bdf8,#818cf8,#e879f9);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
+.panel h2{font-size:26px;margin-bottom:8px;letter-spacing:4px;color:#e2e8f0}
+.btn{display:inline-block;min-width:170px;padding:12px 26px;margin:8px 6px 0;border:none;border-radius:12px;font-size:17px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#0ea5e9,#6366f1);box-shadow:0 8px 20px rgba(56,189,248,.35);transition:transform .15s,box-shadow .15s;font-family:inherit}
+.btn:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(56,189,248,.45)}
+.btn:active{transform:translateY(0)}
+.btn.ghost{background:rgba(148,163,184,.15);border:1px solid rgba(148,163,184,.4);box-shadow:none}
+.rules{margin:14px 0 6px;text-align:left;font-size:14px;line-height:1.9;color:#cbd5e1;list-style:none}
+.rules li{padding-left:20px;position:relative}
+.rules li::before{content:"";position:absolute;left:4px;top:12px;width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#818cf8)}
+.tip{font-size:12px;color:#94a3b8;margin-top:10px;line-height:1.7}
+.pu{display:inline-block;padding:1px 8px;margin:0 2px;border-radius:6px;font-size:12px;color:#08101f;font-weight:800}
+.pu.w{background:#7dd3fc}.pu.m{background:#c4b5fd}.pu.l{background:#fda4af}
+.badge{display:none;margin-left:8px;padding:3px 10px;border-radius:999px;background:linear-gradient(135deg,#fbbf24,#f97316);color:#1c1005;font-size:13px;font-weight:800;vertical-align:middle}
+.score-line{font-size:16px;color:#e2e8f0;margin:10px 0 4px}
+.score-line b{color:#7dd3fc;font-size:20px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <canvas id="game"></canvas>
+    <div class="overlay" id="startOverlay">
+      <div class="panel">
+        <h1><span class="ico">🎯</span><span class="gt">打砖块</span></h1>
+        <p class="tip">击碎全部砖块进入下一关，砖块颜色不同分数不同</p>
+        <ul class="rules">
+          <li>移动鼠标 / 触屏拖动 / ← → 方向键，控制底部挡板</li>
+          <li>按 空格 或 点击画面 发球；反弹角度随击中挡板的位置变化</li>
+          <li>按 P 或 Esc 暂停 / 继续；共 3 条命，掉球减一条</li>
+          <li>道具掉落：<span class="pu w">宽</span>加宽挡板 <span class="pu m">双</span>分裂多球 <span class="pu l">命</span>增加生命</li>
+          <li>灰色硬砖需击打两次；关卡越深球速越快、砖块越硬越多</li>
+        </ul>
+        <button class="btn" id="btnStart">开 始 游 戏</button>
+        <p class="tip" id="bestStart">历史最高：0 分</p>
+      </div>
+    </div>
+    <div class="overlay hidden" id="pauseOverlay">
+      <div class="panel">
+        <h2>⏸ 已暂停</h2>
+        <p class="score-line">按 P / Esc 或点击下方按钮继续</p>
+        <button class="btn" id="btnResume">继 续</button>
+        <button class="btn ghost" id="btnRestartPause">重新开始</button>
+      </div>
+    </div>
+    <div class="overlay hidden" id="levelOverlay">
+      <div class="panel">
+        <h2 id="levelTitle">第 1 关 过关！</h2>
+        <p class="score-line">当前得分：<b id="levelScoreNum">0</b>　历史最高：<span id="levelBestNum">0</span> 分</p>
+        <button class="btn" id="btnNext">下一关（空格）</button>
+      </div>
+    </div>
+    <div class="overlay hidden" id="overOverlay">
+      <div class="panel">
+        <h2>💥 游戏结束</h2>
+        <p class="score-line">最终得分：<b id="overScoreNum">0</b><span class="badge" id="newRecord">新纪录！</span></p>
+        <p class="score-line" id="overBest">历史最高：0 分</p>
+        <button class="btn" id="btnRestartOver">重新开始（空格）</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+"use strict";
+var W=960,H=640,BEST_KEY="gl_breakout_best";
+var FONT='"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
+var canvas=document.getElementById("game");
+var ctx=canvas.getContext("2d");
+var startOverlay=document.getElementById("startOverlay");
+var pauseOverlay=document.getElementById("pauseOverlay");
+var levelOverlay=document.getElementById("levelOverlay");
+var overOverlay=document.getElementById("overOverlay");
+var bestStartEl=document.getElementById("bestStart");
+var levelTitleEl=document.getElementById("levelTitle");
+var levelScoreNumEl=document.getElementById("levelScoreNum");
+var levelBestNumEl=document.getElementById("levelBestNum");
+var overScoreNumEl=document.getElementById("overScoreNum");
+var overBestEl=document.getElementById("overBest");
+var newRecordEl=document.getElementById("newRecord");
+
+function show(el){el.classList.remove("hidden");}
+function hide(el){el.classList.add("hidden");}
+function loadBest(){try{var v=parseInt(localStorage.getItem(BEST_KEY),10);return isNaN(v)?0:v;}catch(e){return 0;}}
+function saveBest(v){try{localStorage.setItem(BEST_KEY,String(v));}catch(e){}}
+
+var best=loadBest();
+var state="menu"; /* menu | serve | play | pause | levelup | over */
+var stateBeforePause="serve";
+var score=0,level=1,lives=3,newRecord=false;
+var paddle={x:W/2,y:H-46,w:130,baseW:130,wideW:200,h:16,wideTimer:0};
+var balls=[],bricks=[],powerups=[],aliveBricks=0;
+var keys={left:false,right:false};
+var nowSec=0;
+
+var ROW_COLORS=[
+  ["#fca5a5","#ef4444"],["#fdba74","#f97316"],["#fde68a","#f59e0b"],
+  ["#86efac","#22c55e"],["#5eead4","#14b8a6"],["#7dd3fc","#0ea5e9"],
+  ["#a5b4fc","#6366f1"],["#f0abfc","#d946ef"]
+];
+var COLS=12,MARGIN=26,GAP=6,BRICK_H=22,TOP=66;
+var PU_DEFS={wide:{c:"#7dd3fc",ch:"宽"},multi:{c:"#c4b5fd",ch:"双"},life:{c:"#fda4af",ch:"命"}};
+
+function speedFor(lv){return Math.min(300+(lv-1)*32,560);}
+
+function buildLevel(lv){
+  bricks=[];aliveBricks=0;
+  var bw=(W-MARGIN*2-GAP*(COLS-1))/COLS;
+  var rows=Math.min(4+lv,8);
+  var hardRows=Math.min(Math.max(lv-1,0),3);
+  for(var r=0;r<rows;r++){
+    for(var c=0;c<COLS;c++){
+      if(lv>=3&&(r*COLS+c+((r%2)?4:0))%9===4){continue;}
+      var hard=r<hardRows;
+      var col=ROW_COLORS[(rows-1-r)%ROW_COLORS.length];
+      var base=60-r*7;
+      bricks.push({x:MARGIN+c*(bw+GAP),y:TOP+r*(BRICK_H+GAP),w:bw,h:BRICK_H,hp:hard?2:1,hard:hard,value:hard?Math.round(base*1.8):base,c1:col[0],c2:col[1]});
+      aliveBricks++;
+    }
+  }
+}
+function serveBall(){
+  balls=[{x:paddle.x,y:paddle.y-12,r:8,dx:0,dy:-1,speed:speedFor(level),stuck:true}];
+}
+function launchBalls(){
+  var any=false;
+  for(var i=0;i<balls.length;i++){
+    var b=balls[i];
+    if(b.stuck){
+      var a=Math.random()*0.8-0.4;
+      b.dx=Math.sin(a)*b.speed;b.dy=-Math.cos(a)*b.speed;b.stuck=false;any=true;
+    }
+  }
+  if(any&&state==="serve"){state="play";}
+}
+function resetGame(){
+  score=0;level=1;lives=3;newRecord=false;
+  newRecordEl.style.display="none";
+  powerups=[];paddle.x=W/2;paddle.w=paddle.baseW;paddle.wideTimer=0;
+  keys.left=false;keys.right=false;
+  buildLevel(1);serveBall();state="serve";
+  hide(startOverlay);hide(pauseOverlay);hide(levelOverlay);hide(overOverlay);
+}
+function nextLevel(){
+  level++;powerups=[];paddle.wideTimer=0;
+  buildLevel(level);serveBall();state="serve";
+  hide(levelOverlay);
+}
+function updateBest(){if(score>best){best=score;saveBest(best);newRecord=true;}}
+function clampPaddle(){var hw=paddle.w/2;if(paddle.x<hw){paddle.x=hw;}if(paddle.x>W-hw){paddle.x=W-hw;}}
+
+function spawnPowerup(x,y){
+  var r=Math.random();
+  var type=r<0.42?"wide":(r<0.78?"multi":"life");
+  powerups.push({x:x,y:y,type:type,spin:0});
+}
+function applyPowerup(type){
+  if(type==="wide"){paddle.wideTimer=12;score+=20;updateBest();}
+  else if(type==="multi"){
+    var cur=balls.slice();
+    for(var i=0;i<cur.length&&balls.length<6;i++){
+      var b=cur[i];
+      if(b.stuck){continue;}
+      var a=0.42;
+      var nb={x:b.x,y:b.y-2,r:b.r,dx:b.dx*Math.cos(a)-b.dy*Math.sin(a),dy:b.dx*Math.sin(a)+b.dy*Math.cos(a),speed:b.speed,stuck:false};
+      if(nb.x<b.r){nb.x=b.r;}
+      if(nb.x>W-b.r){nb.x=W-b.r;}
+      if(nb.y<b.r){nb.y=b.r;}
+      balls.push(nb);
+    }
+    score+=20;updateBest();
+  }else{
+    if(lives<5){lives++;}
+    score+=20;updateBest();
+  }
+}
+function hitBrick(idx){
+  var k=bricks[idx];
+  k.hp--;
+  if(k.hp<=0){
+    score+=k.value;updateBest();aliveBricks--;
+    if(Math.random()<0.14&&powerups.length<3){spawnPowerup(k.x+k.w/2,k.y+k.h/2);}
+    if(aliveBricks<=0){levelClear();}
+  }else{
+    score+=5;updateBest();
+  }
+}
+function levelClear(){
+  state="levelup";
+  levelTitleEl.textContent="第 "+level+" 关 过关！";
+  levelScoreNumEl.textContent=score;
+  levelBestNumEl.textContent=best;
+  show(levelOverlay);
+}
+function loseLife(){
+  lives--;powerups=[];paddle.wideTimer=0;
+  if(lives<=0){gameOver();}
+  else{serveBall();state="serve";}
+}
+function gameOver(){
+  state="over";
+  overScoreNumEl.textContent=score;
+  overBestEl.textContent="历史最高："+best+" 分";
+  newRecordEl.style.display=newRecord?"inline-block":"none";
+  show(overOverlay);
+}
+
+function update(dt){
+  var vx=0;
+  if(keys.left){vx-=520;}
+  if(keys.right){vx+=520;}
+  paddle.x+=vx*dt;
+  var target=paddle.wideTimer>0?paddle.wideW:paddle.baseW;
+  paddle.w+=(target-paddle.w)*Math.min(1,dt*10);
+  if(paddle.wideTimer>0){paddle.wideTimer-=dt;}
+  clampPaddle();
+  var i;
+  for(i=0;i<balls.length;i++){
+    if(balls[i].stuck){balls[i].x=paddle.x;balls[i].y=paddle.y-12;}
+  }
+  var t=dt;
+  while(t>0){
+    var h=Math.min(1/240,t);
+    stepBalls(h);
+    t-=h;
+  }
+  for(i=powerups.length-1;i>=0;i--){
+    var p=powerups[i];
+    p.y+=150*dt;p.spin+=dt*3;
+    if(p.y>H+24){powerups.splice(i,1);continue;}
+    if(p.y+9>=paddle.y&&p.y-9<=paddle.y+paddle.h&&Math.abs(p.x-paddle.x)<=paddle.w/2+17){
+      applyPowerup(p.type);
+      powerups.splice(i,1);
+    }
+  }
+}
+function stepBalls(h){
+  for(var i=balls.length-1;i>=0;i--){
+    var b=balls[i];
+    if(b.stuck){continue;}
+    b.x+=b.dx*h;b.y+=b.dy*h;
+    if(b.x-b.r<0){b.x=b.r;b.dx=Math.abs(b.dx);}
+    else if(b.x+b.r>W){b.x=W-b.r;b.dx=-Math.abs(b.dx);}
+    if(b.y-b.r<0){
+      b.y=b.r;b.dy=Math.abs(b.dy);
+      if(Math.abs(b.dx)<b.speed*0.05){b.dx=(b.dx>=0?1:-1)*b.speed*0.05;}
+    }
+    if(b.dy>0&&b.y+b.r>=paddle.y&&b.y-b.r<=paddle.y+paddle.h&&b.x>=paddle.x-paddle.w/2-b.r&&b.x<=paddle.x+paddle.w/2+b.r){
+      var rel=(b.x-paddle.x)/(paddle.w/2);
+      if(rel>1){rel=1;}if(rel<-1){rel=-1;}
+      var ang=rel*(Math.PI/3);
+      b.dx=Math.sin(ang)*b.speed;b.dy=-Math.cos(ang)*b.speed;
+      b.y=paddle.y-b.r-0.5;
+      continue;
+    }
+    for(var j=0;j<bricks.length;j++){
+      var k=bricks[j];
+      if(k.hp<=0){continue;}
+      var cx=b.x<k.x?k.x:(b.x>k.x+k.w?k.x+k.w:b.x);
+      var cy=b.y<k.y?k.y:(b.y>k.y+k.h?k.y+k.h:b.y);
+      var ddx=b.x-cx,ddy=b.y-cy;
+      if(ddx*ddx+ddy*ddy<=b.r*b.r){
+        var ax=Math.abs(ddx),ay=Math.abs(ddy);
+        if(ax>ay){
+          b.dx=ddx>0?Math.abs(b.dx):-Math.abs(b.dx);
+          b.x=ddx>0?k.x+k.w+b.r+0.5:k.x-b.r-0.5;
+        }else{
+          b.dy=ddy>0?Math.abs(b.dy):-Math.abs(b.dy);
+          b.y=ddy>0?k.y+k.h+b.r+0.5:k.y-b.r-0.5;
+        }
+        hitBrick(j);
+        break;
+      }
+    }
+    if(b.y-b.r>H){
+      balls.splice(i,1);
+      if(balls.length===0){loseLife();}
+    }
+  }
+}
+
+function rr(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function draw(){
+  var i;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,"#101735");g.addColorStop(0.55,"#0c1229");g.addColorStop(1,"#080c1e");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  var gg=ctx.createRadialGradient(W/2,-60,10,W/2,-60,420);
+  gg.addColorStop(0,"rgba(56,189,248,0.16)");gg.addColorStop(1,"rgba(56,189,248,0)");
+  ctx.fillStyle=gg;ctx.fillRect(0,0,W,320);
+  for(i=0;i<bricks.length;i++){
+    var k=bricks[i];
+    if(k.hp<=0){continue;}
+    var bg=ctx.createLinearGradient(0,k.y,0,k.y+k.h);
+    if(k.hard){bg.addColorStop(0,"#cbd5e1");bg.addColorStop(1,"#64748b");}
+    else{bg.addColorStop(0,k.c1);bg.addColorStop(1,k.c2);}
+    ctx.fillStyle=bg;
+    rr(k.x,k.y,k.w,k.h,6);ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,0.25)";ctx.lineWidth=1;ctx.stroke();
+    if(k.hard){
+      ctx.strokeStyle="rgba(15,23,42,0.45)";
+      rr(k.x+3,k.y+3,k.w-6,k.h-6,4);ctx.stroke();
+      if(k.hp===1){
+        ctx.strokeStyle="rgba(15,23,42,0.65)";
+        ctx.beginPath();
+        ctx.moveTo(k.x+k.w*0.3,k.y+2);
+        ctx.lineTo(k.x+k.w*0.45,k.y+k.h*0.55);
+        ctx.lineTo(k.x+k.w*0.3,k.y+k.h-2);
+        ctx.moveTo(k.x+k.w*0.45,k.y+k.h*0.55);
+        ctx.lineTo(k.x+k.w*0.62,k.y+k.h-3);
+        ctx.stroke();
+      }
+    }
+  }
+  for(i=0;i<powerups.length;i++){
+    var p=powerups[i];
+    var def=PU_DEFS[p.type];
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    ctx.rotate(Math.sin(p.spin)*0.25);
+    ctx.shadowColor=def.c;ctx.shadowBlur=10;
+    ctx.fillStyle=def.c;
+    rr(-17,-9,34,18,9);ctx.fill();
+    ctx.shadowBlur=0;
+    ctx.fillStyle="#0b1024";
+    ctx.font="bold 13px "+FONT;
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(def.ch,0,1);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.shadowColor="rgba(99,102,241,0.7)";ctx.shadowBlur=14;
+  var pg=ctx.createLinearGradient(paddle.x-paddle.w/2,0,paddle.x+paddle.w/2,0);
+  pg.addColorStop(0,"#6366f1");pg.addColorStop(1,"#0ea5e9");
+  ctx.fillStyle=pg;
+  rr(paddle.x-paddle.w/2,paddle.y,paddle.w,paddle.h,8);ctx.fill();
+  ctx.restore();
+  ctx.fillStyle="rgba(255,255,255,0.55)";
+  rr(paddle.x-paddle.w/2+6,paddle.y+4,paddle.w-12,3,2);ctx.fill();
+  for(i=0;i<balls.length;i++){
+    var b=balls[i];
+    ctx.save();
+    ctx.shadowColor="rgba(255,255,255,0.9)";ctx.shadowBlur=12;
+    ctx.fillStyle="#f8fafc";
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+  ctx.textBaseline="alphabetic";
+  ctx.font="600 18px "+FONT;
+  ctx.fillStyle="#c7d2fe";
+  ctx.textAlign="left";
+  ctx.fillText("分数："+score,24,34);
+  ctx.textAlign="center";
+  ctx.fillText("第 "+level+" 关",W/2,34);
+  ctx.textAlign="right";
+  ctx.fillStyle="#fda4af";
+  ctx.fillText("生命 "+"♥".repeat(lives),W-170,34);
+  ctx.fillStyle="#c7d2fe";
+  ctx.fillText("最高："+best,W-24,34);
+  var stuck=false;
+  for(i=0;i<balls.length;i++){if(balls[i].stuck){stuck=true;}}
+  if(stuck){
+    var a2=0.55+0.35*Math.sin(nowSec*4);
+    ctx.fillStyle="rgba(226,232,240,"+a2.toFixed(3)+")";
+    ctx.font="600 20px "+FONT;
+    ctx.textAlign="center";
+    ctx.fillText("点击 / 空格 发球",W/2,H/2+40);
+  }
+}
+
+var lastTime=performance.now();
+function frame(t){
+  requestAnimationFrame(frame);
+  var dt=(t-lastTime)/1000;
+  lastTime=t;
+  if(!(dt>0)||dt>0.25){dt=0.016;}
+  nowSec=t/1000;
+  if(state==="play"||state==="serve"){update(dt);}
+  draw();
+}
+
+function resize(){
+  var dpr=window.devicePixelRatio||1;
+  var sw=Math.max(300,window.innerWidth-28),sh=Math.max(220,window.innerHeight-28);
+  var s=Math.min(sw/W,sh/H);
+  canvas.style.width=(W*s)+"px";
+  canvas.style.height=(H*s)+"px";
+  canvas.width=Math.round(W*s*dpr);
+  canvas.height=Math.round(H*s*dpr);
+  ctx.setTransform(s*dpr,0,0,s*dpr,0,0);
+}
+
+function canvasX(e){
+  var rect=canvas.getBoundingClientRect();
+  return (e.clientX-rect.left)*(W/rect.width);
+}
+canvas.addEventListener("pointermove",function(e){
+  if(state==="play"||state==="serve"){paddle.x=canvasX(e);clampPaddle();}
+});
+canvas.addEventListener("pointerdown",function(e){
+  if(state==="play"||state==="serve"){paddle.x=canvasX(e);clampPaddle();launchBalls();}
+});
+canvas.addEventListener("touchmove",function(e){
+  if((state==="play"||state==="serve")&&e.touches.length===1){
+    var rect=canvas.getBoundingClientRect();
+    paddle.x=(e.touches[0].clientX-rect.left)*(W/rect.width);
+    clampPaddle();
+    e.preventDefault();
+  }
+},{passive:false});
+canvas.addEventListener("touchstart",function(e){
+  if(state==="play"||state==="serve"){launchBalls();}
+},{passive:true});
+canvas.addEventListener("contextmenu",function(e){e.preventDefault();});
+
+window.addEventListener("keydown",function(e){
+  if(e.key==="ArrowLeft"||e.key==="a"||e.key==="A"){keys.left=true;e.preventDefault();}
+  else if(e.key==="ArrowRight"||e.key==="d"||e.key==="D"){keys.right=true;e.preventDefault();}
+  else if(e.key===" "||e.key==="Spacebar"){
+    e.preventDefault();
+    if(state==="menu"||state==="over"){resetGame();}
+    else if(state==="levelup"){nextLevel();}
+    else if(state==="serve"||state==="play"){launchBalls();}
+  }
+  else if(e.key==="p"||e.key==="P"||e.key==="Escape"){togglePause();}
+});
+window.addEventListener("keyup",function(e){
+  if(e.key==="ArrowLeft"||e.key==="a"||e.key==="A"){keys.left=false;}
+  else if(e.key==="ArrowRight"||e.key==="d"||e.key==="D"){keys.right=false;}
+});
+function togglePause(){
+  if(state==="play"||state==="serve"){
+    stateBeforePause=state;state="pause";show(pauseOverlay);
+  }else if(state==="pause"){
+    state=stateBeforePause;hide(pauseOverlay);
+  }
+}
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden&&(state==="play"||state==="serve")){togglePause();}
+});
+
+document.getElementById("btnStart").addEventListener("click",resetGame);
+document.getElementById("btnResume").addEventListener("click",togglePause);
+document.getElementById("btnRestartPause").addEventListener("click",resetGame);
+document.getElementById("btnNext").addEventListener("click",nextLevel);
+document.getElementById("btnRestartOver").addEventListener("click",resetGame);
+
+window.addEventListener("resize",resize);
+bestStartEl.textContent="历史最高："+best+" 分";
+resize();
+buildLevel(1);
+serveBall();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

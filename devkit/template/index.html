@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的小游戏（模板）</title>
+<style>
+  /* ============ 样式（全部内联，禁止外链） ============ */
+  html, body { margin: 0; height: 100%; background: #101528; color: #fff;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif; overflow: hidden; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { background: #1a2340; border-radius: 12px; touch-action: none; }
+  #hud { position: fixed; top: 10px; left: 14px; font-size: 16px; text-shadow: 0 2px 4px #000; }
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; background: rgba(5,8,18,.8); }
+  .overlay h1 { font-size: 34px; }
+  .overlay button { font-size: 18px; padding: 10px 34px; border: 0; border-radius: 999px;
+    background: linear-gradient(135deg,#f59e0b,#ef4444); color: #fff; cursor: pointer; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cv" width="960" height="600"></canvas></div>
+<div id="hud">分数：0 · 最高：0</div>
+<div id="start" class="overlay">
+  <h1>我的小游戏</h1>
+  <p>点击掉落的小球得分，30 秒内看你能拿多少！</p>
+  <button id="btnStart">开始游戏</button>
+</div>
+<div id="over" class="overlay hidden">
+  <h1>时间到！</h1>
+  <p id="finalScore">得分 0</p>
+  <button id="btnAgain">再来一局</button>
+</div>
+<script>
+/* ============ 游戏逻辑（全部内联，禁止外部请求） ============
+ * 打包要求：本文件 + game.json 放入同一个文件夹，即可在大厅发布。
+ * 最高分 key 约定：gl_<你的游戏id>_best
+ * =================================================== */
+'use strict';
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const hud = document.getElementById('hud');
+const BEST_KEY = 'gl_my-game_best';
+let best = +(localStorage.getItem(BEST_KEY) || 0);
+
+let running = false, balls = [], score = 0, timeLeft = 30, lastT = 0, spawnT = 0;
+
+function fit() {                 // 画布自适应窗口
+  const s = Math.min(innerWidth / 960, innerHeight / 600, 1.2);
+  cv.style.width = 960 * s + 'px';
+  cv.style.height = 600 * s + 'px';
+}
+addEventListener('resize', fit); fit();
+
+function spawn() {
+  balls.push({ x: 60 + Math.random() * 840, y: -30, r: 18 + Math.random() * 14,
+               v: 180 + Math.random() * 160, hue: Math.floor(Math.random() * 360) });
+}
+function start() {
+  running = true; balls = []; score = 0; timeLeft = 30; spawnT = 0;
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  lastT = performance.now();
+  requestAnimationFrame(loop);
+}
+function end() {
+  running = false;
+  if (score > best) { best = score; localStorage.setItem(BEST_KEY, best); }
+  document.getElementById('finalScore').textContent = '得分 ' + score + ' · 最高 ' + best;
+  document.getElementById('over').classList.remove('hidden');
+}
+function loop(t) {
+  if (!running) return;
+  const dt = Math.min((t - lastT) / 1000, 0.05); lastT = t;
+  timeLeft -= dt;
+  spawnT -= dt;
+  if (spawnT <= 0) { spawn(); spawnT = 0.5; }
+  ctx.clearRect(0, 0, 960, 600);
+  for (const b of balls) {
+    b.y += b.v * dt;
+    ctx.beginPath();
+    ctx.fillStyle = 'hsl(' + b.hue + ',80%,60%)';
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+  }
+  balls = balls.filter(b => b.y < 640);
+  hud.textContent = '分数：' + score + ' · 最高：' + best + ' · 剩余 ' + Math.ceil(timeLeft) + 's';
+  if (timeLeft <= 0) return end();
+  requestAnimationFrame(loop);
+}
+cv.addEventListener('pointerdown', e => {   // 点击命中
+  const rect = cv.getBoundingClientRect();
+  const x = (e.clientX - rect.left) / rect.width * 960;
+  const y = (e.clientY - rect.top) / rect.height * 600;
+  for (let i = balls.length - 1; i >= 0; i--) {
+    const b = balls[i];
+    if ((x - b.x) ** 2 + (y - b.y) ** 2 <= (b.r + 6) ** 2) {
+      balls.splice(i, 1); score += 10; break;
+    }
+  }
+});
+document.getElementById('btnStart').onclick = start;
+document.getElementById('btnAgain').onclick = start;
+</script>
+</body>
+</html>

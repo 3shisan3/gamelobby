@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>拉环救援</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#0d0705;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0;display:block;touch-action:none}
+/* ---------- 通用浮层 ---------- */
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,5,2,.78);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);z-index:30}
+.hidden{display:none!important}
+.panel{width:min(88vw,400px);background:linear-gradient(165deg,#2b130a,#170b06);border:2px solid rgba(247,164,23,.4);border-radius:20px;padding:26px 22px;text-align:center;color:#ffe9c8;box-shadow:0 18px 60px rgba(0,0,0,.6),0 0 40px rgba(249,115,22,.12) inset}
+.panel h2{font-size:28px;margin-bottom:10px;color:#ffd23f;letter-spacing:2px}
+.panel p{font-size:15px;color:#f5c9a0;line-height:1.6;margin-bottom:6px}
+.btn{display:block;width:100%;border:none;border-radius:12px;padding:13px 0;font-size:17px;font-weight:700;color:#3a1c05;cursor:pointer;margin-top:12px;font-family:inherit;letter-spacing:2px}
+.btn:active{transform:scale(.97)}
+.btn.gold{background:linear-gradient(180deg,#ffd75e,#f7a417);box-shadow:0 5px 0 #a95d07,0 8px 24px rgba(247,164,23,.35)}
+.btn.warm{background:linear-gradient(180deg,#ff8a3d,#e5481f);color:#fff3e0;box-shadow:0 5px 0 #8f2a0d}
+.btn.plain{background:rgba(255,220,170,.12);color:#ffd9a8;border:1px solid rgba(255,200,140,.35);box-shadow:none}
+/* ---------- 广告开始页 ---------- */
+#adBox{position:relative;width:min(92vw,520px);background:linear-gradient(165deg,#33150b,#1a0c06);border:2px solid rgba(247,164,23,.45);border-radius:24px;padding:30px 24px 22px;text-align:center;color:#ffe9c8;box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}
+#adBox::before{content:"";position:absolute;inset:-40%;background:radial-gradient(circle at 50% 30%,rgba(249,115,22,.22),transparent 55%);pointer-events:none}
+.adTag{position:absolute;top:10px;left:12px;font-size:11px;color:#c9a27a;background:rgba(255,190,120,.12);border:1px solid rgba(255,190,120,.3);padding:2px 8px;border-radius:6px;letter-spacing:2px}
+.adClose{position:absolute;top:8px;right:10px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,200,140,.5);background:rgba(255,200,140,.1);color:#ffcf9e;font-size:16px;cursor:pointer;line-height:28px}
+.adClose:active{transform:scale(.9)}
+.adTitle{font-size:clamp(46px,11vw,74px);font-weight:900;letter-spacing:6px;background:linear-gradient(180deg,#ffe98a,#ff9b2f 60%,#e5481f);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 14px rgba(249,115,22,.45));position:relative}
+.adSub{margin-top:6px;font-size:16px;font-weight:700;color:#ffd23f;min-height:24px;letter-spacing:1px;animation:blink 1.1s steps(2) infinite;position:relative}
+@keyframes blink{50%{opacity:.35}}
+.adCount{margin-top:4px;font-size:12px;color:#c9a27a;position:relative}
+.adCount b{color:#ff8a3d}
+.dlBtn{position:relative;display:block;width:100%;margin:18px auto 10px;border:none;border-radius:999px;padding:16px 0;font-size:24px;font-weight:900;letter-spacing:6px;color:#5a2b00;cursor:pointer;font-family:inherit;background:linear-gradient(180deg,#ffe07a,#ffb020 55%,#f78c12);box-shadow:0 6px 0 #a95d07,0 10px 30px rgba(247,164,23,.45);overflow:hidden;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.dlBtn::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);animation:shine 1.6s linear infinite}
+@keyframes shine{0%{left:-60%}60%,100%{left:130%}}
+.adMeta{margin-top:10px;font-size:12px;color:#b78d66;position:relative}
+.adMeta .stars{color:#ffc53d;letter-spacing:2px}
+.chips{display:flex;justify-content:center;gap:6px;margin-top:14px;position:relative;flex-wrap:wrap}
+.chip{width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,190,120,.4);background:rgba(255,190,120,.1);color:#ffd9a8;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.chip.locked{opacity:.35;cursor:not-allowed}
+.chip.cur{background:linear-gradient(180deg,#ffd75e,#f7a417);color:#5a2b00;border-color:#ffd75e}
+.bestLine{margin-top:10px;font-size:12px;color:#c9a27a;position:relative}
+/* ---------- HUD ---------- */
+#hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:8px 10px;z-index:20;pointer-events:none}
+#hud .pill{background:rgba(15,7,3,.72);border:1px solid rgba(255,190,120,.28);border-radius:999px;color:#ffd9a8;font-size:13px;padding:7px 13px;white-space:nowrap;letter-spacing:1px}
+#hud .spacer{flex:1}
+#hud button{pointer-events:auto;border:1px solid rgba(255,190,120,.32);background:rgba(15,7,3,.72);color:#ffd9a8;border-radius:999px;font-size:13px;padding:7px 12px;cursor:pointer;font-family:inherit;letter-spacing:1px}
+#hud button:active{transform:scale(.94)}
+#hud button:disabled{opacity:.35}
+#lvlPill b{color:#ffd23f}
+/* ---------- 提示 / toast ---------- */
+#hintBubble{position:fixed;top:52px;left:50%;transform:translateX(-50%);max-width:86vw;background:rgba(20,10,4,.92);border:1px solid rgba(255,213,79,.55);color:#ffe08a;font-size:14px;line-height:1.6;padding:10px 16px;border-radius:12px;z-index:25;letter-spacing:1px;transition:opacity .3s;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#toasts{position:fixed;bottom:26px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:60;pointer-events:none}
+.toast{background:rgba(20,10,4,.94);border:1px solid rgba(255,190,120,.4);color:#ffe2b8;font-size:14px;padding:11px 20px;border-radius:999px;letter-spacing:1px;animation:toastIn .25s ease;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:86vw;text-align:center}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.toast.out{opacity:0;transform:translateY(8px);transition:all .3s}
+.failFlash{position:fixed;inset:0;background:radial-gradient(circle,rgba(255,40,0,0) 40%,rgba(255,40,0,.45));z-index:15;pointer-events:none;opacity:0}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="failFlash" id="failFlash"></div>
+
+<div id="hud" class="hidden">
+  <div class="pill" id="lvlPill">第 <b>1</b>/8 关</div>
+  <div class="pill" id="coinPill">🪙 0/0</div>
+  <div class="spacer"></div>
+  <button id="btnHint">💡提示</button>
+  <button id="btnUndo">↩悔棋</button>
+  <button id="btnRetry">🔄重开</button>
+  <button id="btnPause">⏸暂停</button>
+</div>
+
+<div id="hintBubble" class="hidden"></div>
+
+<!-- 广告风开始页 -->
+<div class="overlay" id="scrStart">
+  <div id="adBox">
+    <span class="adTag">广告</span>
+    <div class="adClose" id="adClose">✕</div>
+    <div class="adTitle">拉环救援</div>
+    <div class="adSub" id="adSub">史上最难拉环游戏！</div>
+    <div class="adCount"><b id="adNum">999999+</b> 人正在玩 · 不肝不氪 · 一拉上瘾</div>
+    <button class="dlBtn" id="btnDownload">立即下载</button>
+    <button class="btn warm" id="btnStart">开始游戏 ▶</button>
+    <div class="chips" id="chips"></div>
+    <div class="adMeta"><span class="stars">★★★★★</span> 4.9 分 · 益智解谜 · 无需实名</div>
+    <div class="bestLine" id="bestLine">最高纪录：第 1 关</div>
+  </div>
+</div>
+
+<!-- 过关 -->
+<div class="overlay hidden" id="scrWin">
+  <div class="panel">
+    <h2 id="winTitle">智商爆表！过关！</h2>
+    <p id="winSub">英雄：多谢搭救！</p>
+    <button class="btn gold" id="btnNext">下一关 ▶</button>
+    <button class="btn plain" id="btnWinRetry">重玩本关</button>
+  </div>
+</div>
+
+<!-- 全部通关 -->
+<div class="overlay hidden" id="scrClear">
+  <div class="panel">
+    <h2>🏆 恭喜通关！</h2>
+    <p>8 关全部征服，智商 140 实锤！<br>999999+ 人里，你就是那 1%！</p>
+    <button class="btn gold" id="btnReplayAll">再玩一遍</button>
+    <button class="btn plain" id="btnBackHome">回到首页</button>
+  </div>
+</div>
+
+<!-- 失败 -->
+<div class="overlay hidden" id="scrFail">
+  <div class="panel">
+    <h2 style="color:#ff7a45" id="failTitle">智商不在线…</h2>
+    <p id="failSub">再试一次？英雄还在等你！</p>
+    <button class="btn warm" id="btnFailRetry">再试一次 🔁</button>
+    <button class="btn plain" id="btnFailUndo">↩ 悔棋（回到拉环前）</button>
+  </div>
+</div>
+
+<!-- 暂停 -->
+<div class="overlay hidden" id="scrPause">
+  <div class="panel">
+    <h2>已暂停</h2>
+    <p>按 P 或 Esc 也可以继续</p>
+    <button class="btn gold" id="btnResume">继续 ▶</button>
+    <button class="btn plain" id="btnPauseUndo">↩ 悔棋</button>
+    <button class="btn plain" id="btnPauseRetry">🔄 重开本关</button>
+    <button class="btn plain" id="btnPauseHome">🏠 回到首页</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+(function(){
+"use strict";
+/* ================= 基础 ================= */
+var $=function(id){return document.getElementById(id);};
+var clamp=function(v,a,b){return v<a?a:(v>b?b:v);};
+var COLS=12, ROWS=18;
+var EMPTY=0, WALL=1, STONE=2, HERO=3, MONSTER=4, COIN=5, WATER=6, LAVA=7, PIN=8;
+var STEP=1/30;
+var KEY_LEVEL="gl_pull-pin_level", KEY_BEST="gl_pull-pin_best";
+
+function loadNum(k,d){try{var v=localStorage.getItem(k);var n=v?parseInt(v,10):NaN;return isNaN(n)?d:n;}catch(e){return d;}}
+function saveNum(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}
+var curLevel=clamp(loadNum(KEY_LEVEL,1),1,8);
+var best=clamp(loadNum(KEY_BEST,1),1,8);
+
+/* ================= 关卡（12×18） =================
+   # 墙 . 空 S 石 W 水 L 岩浆 C 金币 H 英雄 M 怪物 数字=拉环 */
+var LEVELS=[
+{name:"初出茅庐",hint:"点击金色拉环，让金币掉到英雄头上！",map:[
+"############",
+"#..........#",
+"#..........#",
+"#...CCCC...#",
+"#..........#",
+"#...1111...#",
+"#..........#",
+"#..........#",
+"#..........#",
+"#..........#",
+"#..........#",
+"#..........#",
+"#..........#",
+"#..........#",
+"#.....H....#",
+"#..........#",
+"#..........#",
+"############"]},
+{name:"水火不容",hint:"先放水垫底，再放岩浆——水火相遇会变成石头！",map:[
+"############",
+"#..........#",
+"#...L......#",
+"#...L......#",
+"#...2......#",
+"#..........#",
+"#...W......#",
+"#...W......#",
+"#...1......#",
+"#..........#",
+"#......CC..#",
+"#......CC..#",
+"#......33..#",
+"#..........#",
+"#......H...#",
+"#.....S....#",
+"#.....S....#",
+"############"]},
+{name:"亡命怪客",hint:"先放水在英雄右侧筑起水墙，再放岩浆烧怪物！",monsterMs:1300,map:[
+"############",
+"#..........#",
+"#.......L..#",
+"#.......L..#",
+"#.......2..#",
+"#..........#",
+"#.....W....#",
+"#.....W....#",
+"#.....W....#",
+"#.....1....#",
+"#...CC.....#",
+"#...CC.....#",
+"#...33.....#",
+"#..........#",
+"#...H......#",
+"#........M.#",
+"#..........#",
+"############"]},
+{name:"甬道伏击",hint:"水要提前流进通道等岩浆；岩浆会烧死怪物并封路！",monsterMs:1200,map:[
+"############",
+"#..........#",
+"#........L.#",
+"#........L.#",
+"#........L.#",
+"#........2.#",
+"#.....WW...#",
+"#.....WW...#",
+"#.....11...#",
+"#..........#",
+"#...CC.....#",
+"#...CC.....#",
+"#...33.....#",
+"#..........#",
+"#...H.....M#",
+"#..........#",
+"#..........#",
+"############"]},
+{name:"双岩夹击",hint:"左边先水后岩浆；右边的岩浆可以放心直接放走！",map:[
+"############",
+"#..........#",
+"#.L......LL#",
+"#.L......LL#",
+"#.2......33#",
+"#..........#",
+"#...WW.....#",
+"#...WW.....#",
+"#...11.....#",
+"#..........#",
+"#.....CC...#",
+"#.....CC...#",
+"#.....44...#",
+"#..........#",
+"#.....H....#",
+"#.......#..#",
+"#.......#..#",
+"############"]},
+{name:"天降危机",hint:"右边先水堵路再岩浆烧怪；中间先岩浆后水，最后收金币！",monsterMs:1400,map:[
+"############",
+"#..........#",
+"#....WW.LL.#",
+"#....WW.LL.#",
+"#....11.44.#",
+"#....LL....#",
+"#....LL....#",
+"#....22....#",
+"#....CCW...#",
+"#....CCW...#",
+"#....335...#",
+"#..........#",
+"#..........#",
+"#..........#",
+"#..........#",
+"#....H....M#",
+"#..........#",
+"############"]},
+{name:"滑梯陷阱",hint:"中间岩浆要先用水压成石；最右边是陷阱拉环，千万别拉！",map:[
+"############",
+"#..........#",
+"#..........#",
+"#...WWW.L..#",
+"#...WWW.L..#",
+"#...333.4..#",
+"#...LL.....#",
+"#...LL.....#",
+"#...22.....#",
+"#..CCCC....#",
+"#..1111....#",
+"#.#......#.#",
+"#..#....#..#",
+"#...#..#...#",
+"#..........#",
+"#....H.....#",
+"#..........#",
+"############"]},
+{name:"终极试炼",hint:"左侧先放岩浆入水成石；右侧先水堵洞再烧怪；最后收金币！",monsterMs:1500,map:[
+"############",
+"#..........#",
+"#...LL.....#",
+"#...LL.....#",
+"#...33.....#",
+"#..........#",
+"#...WW.W...#",
+"#...WW.W...#",
+"#...22.5...#",
+"#.........L#",
+"#.........L#",
+"#....CC...L#",
+"#....CC...4#",
+"#....11....#",
+"#..........#",
+"#....H..M..#",
+"#..........#",
+"############"]}
+];
+
+/* ================= 状态 ================= */
+var grid=new Int8Array(COLS*ROWS);
+var pinLayer=new Int8Array(COLS*ROWS);
+var pins=[];      // {id,cells,axis,dir,pulled,anim}
+var monsters=[];  // {c,r,dead,walkT,walkMs,delay}
+var hero={c:5,r:14};
+var coinsLeft=0, coinsTotal=0;
+var undoStack=[];
+var status="idle"; // idle|play|paused|win|fail
+var screen="start"; // start|game
+var time=0, tick=0;
+var moved=new Int8Array(COLS*ROWS);
+var parts=[];
+var shakeT=0, shakeMag=0;
+var danger=0;
+var view={cell:40,ox:0,oy:0};
+var winCopy=["智商爆表！过关！","就是这感觉！下一关！","英雄：多谢搭救！","你绝对是天选之子！","这波操作满分！"];
+var winSub=["金币稳稳落袋，岩浆都得让路！","下一关更难，敢来吗？","999999+ 人里，你已经跑赢 99%！","英雄表示：智商真高！"];
+var failCopy=["智商不在线…","就差一点点！","英雄：这也行？？","岩浆：谢谢投喂 😈","999999+ 人里只有 1% 能过这关！"];
+var failSub=["再试一次？英雄还在等你！","冷静一下，先想好顺序！","拉环一时爽，顺序火葬场～","怪物：嘿嘿，就等你失误！"];
+var adSubs=["史上最难拉环游戏！","智商 140 才能全通关！","999999+ 人在玩，就差你！","不肝不氪，一拉就上瘾！"];
+/* ================= 索引与读取 ================= */
+function gi(c,r){return r*COLS+c;}
+function cellAt(c,r){if(c<0||c>=COLS||r<0||r>=ROWS)return WALL;return grid[gi(c,r)];}
+function setCell(c,r,v){if(c<0||c>=COLS||r<0||r>=ROWS)return;grid[gi(c,r)]=v;}
+function effAt(c,r){ // 拉环销钉视为临时固体
+  if(c<0||c>=COLS||r<0||r>=ROWS)return WALL;
+  if(pinLayer[gi(c,r)]>0)return PIN;
+  return grid[gi(c,r)];
+}
+function isSolid(v){return v===WALL||v===STONE||v===HERO||v===MONSTER||v===PIN;}
+
+/* ================= 关卡装载 ================= */
+function loadLevel(idx){
+  var L=LEVELS[idx-1];
+  grid.fill(EMPTY);pinLayer.fill(EMPTY);
+  pins=[];monsters=[];undoStack=[];parts=[];
+  coinsLeft=0;coinsTotal=0;status="play";tick=0;danger=0;
+  var r,c,ch;
+  for(r=0;r<ROWS;r++){for(c=0;c<COLS;c++){
+    ch=L.map[r].charAt(c);
+    switch(ch){
+      case "#":grid[gi(c,r)]=WALL;break;
+      case "S":grid[gi(c,r)]=STONE;break;
+      case "W":grid[gi(c,r)]=WATER;break;
+      case "L":grid[gi(c,r)]=LAVA;break;
+      case "C":grid[gi(c,r)]=COIN;coinsTotal++;break;
+      case "H":hero.c=c;hero.r=r;break;
+      case "M":monsters.push({c:c,r:r,dead:false,walkT:0,walkMs:(L.monsterMs||1200)/1000,delay:1.5});break;
+      default:
+        if(ch>="1"&&ch<="8"){pinLayer[gi(c,r)]=ch.charCodeAt(0)-48;}
+        break;
+    }
+  }}
+  coinsLeft=coinsTotal;
+  // 英雄占 2×2
+  setCell(hero.c,hero.r,HERO);setCell(hero.c+1,hero.r,HERO);
+  setCell(hero.c,hero.r+1,HERO);setCell(hero.c+1,hero.r+1,HERO);
+  // 怪物占 1×2，并预掉落到有支撑处
+  for(var i=0;i<monsters.length;i++){var m=monsters[i];
+    setCell(m.c,m.r,MONSTER);setCell(m.c,m.r+1,MONSTER);
+    while(m.r+2<ROWS-1){var b=effAt(m.c,m.r+2);if(b===EMPTY||b===WATER||b===LAVA){
+      setCell(m.c,m.r,EMPTY);m.r++;setCell(m.c,m.r,MONSTER);setCell(m.c,m.r+1,MONSTER);
+    }else break;}
+  }
+  // 解析拉环几何
+  var byId={};
+  for(r=0;r<ROWS;r++)for(c=0;c<COLS;c++){var id=pinLayer[gi(c,r)];if(id>0){
+    if(!byId[id])byId[id]=[];byId[id].push([c,r]);
+  }}
+  for(var k in byId){(function(id,cells){
+    var axis="h";if(cells.length>1&&cells[0][0]===cells[1][0])axis="v";
+    var avg=0;for(var j=0;j<cells.length;j++)avg+=cells[j][0];avg/=cells.length;
+    var dir=axis==="v"?1:(avg<(COLS-1)/2?-1:1);
+    pins.push({id:id,cells:cells,axis:axis,dir:dir,pulled:false,anim:0});
+  })(parseInt(k,10),byId[k]);}
+  saveNum(KEY_LEVEL,idx);curLevel=idx;
+  updateHUD();hideOverlays();showHint(false);
+}
+
+/* ================= 悔棋 ================= */
+function snapshot(){
+  return {grid:grid.slice(),pinLayer:pinLayer.slice(),
+    pins:pins.map(function(p){return p.pulled;}),
+    monsters:monsters.map(function(m){return {c:m.c,r:m.r,dead:m.dead,walkT:m.walkT,delay:m.delay};}),
+    coinsLeft:coinsLeft};
+}
+function pushUndo(){undoStack.push(snapshot());if(undoStack.length>60)undoStack.shift();}
+function undo(){
+  if(status!=="play"&&status!=="fail"&&status!=="paused")return;
+  var s=undoStack.pop();
+  if(!s){toast("没有可悔棋的操作啦～");return;}
+  grid.set(s.grid);pinLayer.set(s.pinLayer);
+  for(var i=0;i<pins.length;i++){pins[i].pulled=s.pins[i];pins[i].anim=0;}
+  for(i=0;i<monsters.length;i++){var st=s.monsters[i];var m=monsters[i];m.c=st.c;m.r=st.r;m.dead=st.dead;m.walkT=st.walkT;m.delay=st.delay;}
+  coinsLeft=s.coinsLeft;
+  status="play";hideOverlays();updateHUD();toast("已悔棋，回到上一次拉环前");
+}
+
+/* ================= 拉环 ================= */
+function pullPin(p){
+  if(status!=="play"||p.pulled)return;
+  pushUndo();
+  p.pulled=true;p.anim=0;
+  for(var i=0;i<p.cells.length;i++)pinLayer[gi(p.cells[i][0],p.cells[i][1])]=0;
+  for(i=0;i<p.cells.length;i++)spawnSpark(ox()+p.cells[i][0]*cellSz()+cellSz()/2,oy()+p.cells[i][1]*cellSz()+cellSz()/2,"#ffd75e",6);
+}
+
+/* ================= 模拟 ================= */
+function liquidStep(c,r,type){
+  var other=(type===WATER)?LAVA:WATER;
+  var below=effAt(c,r+1);
+  if(r+1<ROWS){
+    if(below===EMPTY){setCell(c,r,EMPTY);setCell(c,r+1,type);return gi(c,r+1);}
+    if(below===COIN)return -1; // 金币不透液体：互相视为实体
+    if(below===other)return -1; // 待融合成石头
+    // 岩浆：仅在实心地形上绕流/沿地面蔓延（拉环与液体面上保持稳定）
+    if(type===LAVA&&(below===WALL||below===STONE||below===HERO||below===MONSTER)){
+      for(var d=-1;d<=1;d+=2){
+        if(effAt(c+d,r)===EMPTY&&effAt(c+d,r+1)===EMPTY){setCell(c,r,EMPTY);setCell(c+d,r+1,type);return gi(c+d,r+1);}
+      }
+      // 沿地面爬行：交替方向避免单侧死循环，且只能爬上实地
+      var pref=((c*3+r*7+tick)%2===0)?1:-1;
+      for(var dd=0;dd<2;dd++){
+        var d2=(dd===0)?pref:-pref;
+        if(effAt(c+d2,r)===EMPTY){
+          var bs2=effAt(c+d2,r+1);
+          if(bs2===WALL||bs2===STONE||bs2===HERO||bs2===MONSTER||bs2===PIN){
+            setCell(c,r,EMPTY);setCell(c+d2,r,type);return gi(c+d2,r);
+          }
+        }
+      }
+    }
+  }
+  return -1;
+}
+
+function adjHero(c,r){
+  for(var dc=-1;dc<=1;dc++)for(var dr=-1;dr<=1;dr++){
+    if(Math.abs(dc)+Math.abs(dr)!==1)continue;
+    if(cellAt(c+dc,r+dr)===HERO)return true;
+  }
+  return false;
+}
+
+function coinStep(c,r){
+  // 贴身即收：金币停在英雄身边立刻收入囊中（含落下当拍）
+  if(adjHero(c,r)){collectCoin(c,r);return -1;}
+  var below=effAt(c,r+1),to=null;
+  if(r+1<ROWS&&below===EMPTY)to=[c,r+1];
+  else if(below===HERO)to=[c,r+1];
+  else if(below===WALL||below===STONE){
+    // 只有落在实心地形上才会滑行（拉环/液体/金币堆上保持稳定）
+    for(var d=-1;d<=1;d+=2){
+      var side=effAt(c+d,r);
+      if((side===EMPTY||side===WATER||side===LAVA)&&effAt(c+d,r+1)===EMPTY){to=[c+d,r+1];break;}
+    }
+    if(!to){
+      var dir=(c<hero.c)?1:((c>hero.c+1)?-1:0);
+      if(dir!==0&&effAt(c+dir,r)===EMPTY){
+        var bs=effAt(c+dir,r+1);
+        if(bs===WALL||bs===STONE||bs===HERO||bs===MONSTER||bs===PIN)to=[c+dir,r];
+      }
+    }
+  }
+  if(to){
+    setCell(c,r,EMPTY);setCell(to[0],to[1],COIN);
+    if(adjHero(to[0],to[1])){collectCoin(to[0],to[1]);return -1;}
+    return gi(to[0],to[1]);
+  }
+  return -1;
+}
+
+function collectCoin(c,r){
+  setCell(c,r,EMPTY);coinsLeft--;
+  spawnSpark(ox()+c*cellSz()+cellSz()/2,oy()+r*cellSz()+cellSz()/2,"#ffd23f",10);
+  updateHUD();
+  if(coinsLeft<=0&&coinsTotal>0)win();
+}
+
+function killMonster(m){
+  if(m.dead)return;m.dead=true;
+  if(cellAt(m.c,m.r)===MONSTER)setCell(m.c,m.r,EMPTY);
+  if(cellAt(m.c,m.r+1)===MONSTER)setCell(m.c,m.r+1,EMPTY);
+  spawnSpark(ox()+m.c*cellSz()+cellSz(),oy()+(m.r+1)*cellSz(),"#a78bfa",14);
+  shake(0.25,5);
+}
+
+function monsterTick(m){
+  if(m.dead)return;
+  m.delay-=STEP;if(m.delay>0)return;
+  var below=effAt(m.c,m.r+2);
+  if(below===EMPTY||below===WATER){m.r++;return;}
+  if(below===LAVA){killMonster(m);return;}
+  m.walkT-=STEP;
+  if(m.walkT<=0){
+    m.walkT=m.walkMs;
+    var dir=0;
+    if(m.c>hero.c+1)dir=-1;else if(m.c<hero.c)dir=1;
+    if(dir!==0&&effAt(m.c+dir,m.r)===EMPTY&&effAt(m.c+dir,m.r+1)===EMPTY){m.c+=dir;}
+  }
+}
+/* 怪物会下落/横移，grid 上的 MONSTER 标记必须跟着同步，
+   否则旧位置残留成隐形墙、新身体下半截不算实体 */
+function syncMonsterCells(){
+  var r,c;
+  for(r=0;r<ROWS;r++)for(c=0;c<COLS;c++)if(grid[gi(c,r)]===MONSTER)grid[gi(c,r)]=EMPTY;
+  for(var i=0;i<monsters.length;i++){
+    var m=monsters[i];
+    if(m.dead)continue;
+    setCell(m.c,m.r,MONSTER);setCell(m.c,m.r+1,MONSTER);
+  }
+}
+
+function simTick(){
+  tick++;
+  moved.fill(0);
+  var r,c,i;
+  // 金币（自下而上）
+  for(r=ROWS-2;r>=1;r--)for(c=1;c<COLS-1;c++){
+    var idx=gi(c,r);
+    if(grid[idx]===COIN&&!moved[idx]){var to=coinStep(c,r);moved[idx]=1;if(to>=0)moved[to]=1;}
+  }
+  if(status!=="play")return; // win 可能已触发
+  // 液体（自下而上）
+  for(r=ROWS-2;r>=1;r--)for(c=1;c<COLS-1;c++){
+    var idx2=gi(c,r);var v=grid[idx2];
+    if((v===WATER||v===LAVA)&&!moved[idx2]){
+      var to=liquidStep(c,r,v);
+      if(to>=0)moved[to]=1;
+    }
+  }
+  // 水遇岩浆 → 石头
+  var conv=[];
+  for(r=1;r<ROWS-1;r++)for(c=1;c<COLS-1;c++){
+    if(grid[gi(c,r)]!==WATER)continue;
+    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+    for(i=0;i<4;i++){var nc=c+dirs[i][0],nr=r+dirs[i][1];
+      if(nc<0||nc>=COLS||nr<0||nr>=ROWS)continue;
+      if(grid[gi(nc,nr)]===LAVA){conv.push([c,r,nc,nr]);break;}
+    }
+  }
+  for(i=0;i<conv.length;i++){
+    var q=conv[i];
+    if(grid[gi(q[0],q[1])]===WATER&&grid[gi(q[2],q[3])]===LAVA){
+      setCell(q[0],q[1],STONE);setCell(q[2],q[3],STONE);
+      spawnSpark(ox()+(q[0]+0.5)*cellSz(),oy()+(q[1]+0.5)*cellSz(),"#9aa5b1",4);
+    }
+  }
+  // 岩浆靠近英雄 → 失败
+  for(r=1;r<ROWS-1;r++)for(c=1;c<COLS-1;c++){
+    if(grid[gi(c,r)]===LAVA&&adjHero(c,r)){fail("lava@"+c+","+r);return;}
+  }
+  // 岩浆烧怪物
+  for(r=1;r<ROWS-1;r++)for(c=1;c<COLS-1;c++){
+    if(grid[gi(c,r)]!==LAVA)continue;
+    for(i=0;i<monsters.length;i++){var m=monsters[i];
+      if(m.dead)continue;
+      if(Math.abs(c-m.c)+Math.min(Math.abs(r-m.r),Math.abs(r-(m.r+1)))===1)killMonster(m);
+    }
+  }
+  // 怪物行动
+  for(i=0;i<monsters.length;i++)monsterTick(monsters[i]);
+  syncMonsterCells();
+  // 怪物贴身英雄 → 失败
+  for(i=0;i<monsters.length;i++){var m2=monsters[i];
+    if(m2.dead)continue;
+    if(adjHero(m2.c,m2.r)||adjHero(m2.c,m2.r+1)){fail("monster");return;}
+  }
+  // 危险氛围（岩浆离英雄的最近距离）
+  var best2=99;
+  for(r=1;r<ROWS-1;r++)for(c=1;c<COLS-1;c++){
+    if(grid[gi(c,r)]!==LAVA)continue;
+    for(var hc=0;hc<2;hc++)for(var hr=0;hr<2;hr++){
+      var d=Math.abs(c-(hero.c+hc))+Math.abs(r-(hero.r+hr));
+      if(d<best2)best2=d;
+    }
+  }
+  danger=best2<=4?1-(best2-1)/4:0;
+}
+
+/* ================= 胜负 ================= */
+function win(){
+  if(status!=="play")return;
+  status="win";
+  var next=curLevel+1;
+  best=Math.max(best,Math.min(next,8));saveNum(KEY_BEST,best);
+  for(var i=0;i<38;i++)parts.push({x:Math.random()*window.innerWidth,y:-20-Math.random()*160,vx:(Math.random()-0.5)*70,vy:60+Math.random()*120,life:3.2,max:3.2,size:3+Math.random()*5,color:["#ffd23f","#ff8a3d","#a78bfa","#7ee787","#ff5a8a"][i%5],grav:60});
+  if(next>8){saveNum(KEY_LEVEL,1);curLevel=1;$("scrClear").classList.remove("hidden");}
+  else{saveNum(KEY_LEVEL,next);$("winTitle").textContent=winCopy[Math.floor(Math.random()*winCopy.length)];$("winSub").textContent=winSub[Math.floor(Math.random()*winSub.length)];$("scrWin").classList.remove("hidden");}
+  updateHUD();
+}
+function fail(reason){
+  if(status!=="play")return;
+  status="fail";shake(0.4,10);flashFail();
+  var t,f;
+  if(reason==="monster"){t="被怪物抓到了！";f="它一直在等你靠近…";}
+  else{t="被岩浆烫到了！";f="热热的，超级痛…";}
+  $("failTitle").textContent=t+" "+failCopy[Math.floor(Math.random()*failCopy.length)];
+  $("failSub").textContent=f+" "+failSub[Math.floor(Math.random()*failSub.length)];
+  $("scrFail").classList.remove("hidden");
+}
+function shake(t,mag){shakeT=Math.max(shakeT,t);shakeMag=mag;}
+function flashFail(){var el=$("failFlash");el.style.transition="none";el.style.opacity="1";setTimeout(function(){el.style.transition="opacity .6s";el.style.opacity="0";},60);}
+/* ================= 画布与渲染 ================= */
+var cvs=$("game"),ctx=cvs.getContext("2d");
+var dpr=1;
+function cellSz(){return view.cell;}
+function ox(){return view.ox;}
+function oy(){return view.oy;}
+function resize(){
+  dpr=window.devicePixelRatio||1;
+  cvs.width=Math.round(window.innerWidth*dpr);
+  cvs.height=Math.round(window.innerHeight*dpr);
+  cvs.style.width=window.innerWidth+"px";cvs.style.height=window.innerHeight+"px";
+  var w=window.innerWidth,h=window.innerHeight;
+  view.cell=Math.max(10,Math.min(w/COLS,h/ROWS));
+  view.ox=(w-view.cell*COLS)/2;
+  view.oy=(h-view.cell*ROWS)/2;
+}
+window.addEventListener("resize",resize);
+window.addEventListener("orientationchange",function(){setTimeout(resize,120);});
+
+function spawnSpark(x,y,color,n){
+  for(var i=0;i<n;i++)parts.push({x:x,y:y,vx:(Math.random()-0.5)*160,vy:-Math.random()*140,life:0.5+Math.random()*0.4,max:0.9,size:1.5+Math.random()*3,color:color,grav:320});
+}
+function updateParts(dt){
+  for(var i=parts.length-1;i>=0;i--){var p=parts[i];
+    p.vy+=(p.grav||0)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
+    if(p.life<=0)parts.splice(i,1);
+  }
+}
+
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+
+function drawBG(w,h){
+  var g=ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,"#1c0f08");g.addColorStop(0.55,"#140a06");g.addColorStop(1,"#0d0705");
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  var gl=ctx.createRadialGradient(w/2,h*0.35,20,w/2,h*0.35,Math.max(w,h)*0.7);
+  gl.addColorStop(0,"rgba(249,115,22,0.10)");gl.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=gl;ctx.fillRect(0,0,w,h);
+}
+
+function drawWallCell(px,py,s,c,r){
+  ctx.fillStyle="#3a2a20";ctx.fillRect(px,py,s+0.5,s+0.5);
+  var off=((r%2)?s/2:0);
+  ctx.fillStyle="rgba(0,0,0,0.28)";
+  ctx.fillRect(px,py+((r%2)?0:s/2),s,1.5);
+  ctx.fillRect(px+((c+((r%2)?0.5:0))%2?s/2:0),py,1.5,s);
+  ctx.fillStyle="rgba(255,190,120,0.07)";ctx.fillRect(px,py,s,2);
+  ctx.fillStyle="rgba(0,0,0,0.18)";ctx.fillRect(px,py+s-2,s,2);
+}
+
+function drawLiquidCell(px,py,s,type,c,r){
+  if(type===WATER){
+    ctx.fillStyle="rgba(56,140,255,0.82)";
+    ctx.fillRect(px-0.5,py-0.5,s+1,s+1);
+    if(effAt(c,r-1)!==WATER){
+      var wv=Math.sin(time*2.4+c*0.9)*s*0.07;
+      ctx.fillStyle="rgba(150,205,255,0.9)";
+      ctx.fillRect(px-0.5,py+wv,s+1,Math.max(2,s*0.14));
+    }
+    if(Math.random()<0.012){ctx.fillStyle="rgba(255,255,255,0.5)";ctx.fillRect(px+Math.random()*s*0.7,py+Math.random()*s*0.7,2,2);}
+  }else{
+    var pulse=0.5+0.5*Math.sin(time*3+c*1.7+r);
+    ctx.fillStyle="#e5481f";ctx.fillRect(px-0.5,py-0.5,s+1,s+1);
+    ctx.fillStyle="rgba("+(200+Math.round(55*pulse))+","+(90+Math.round(80*pulse))+",40,0.95)";
+    ctx.fillRect(px-0.5,py-0.5,s+1,s+1);
+    if(effAt(c,r-1)!==LAVA){
+      ctx.fillStyle="#ffd23f";ctx.fillRect(px-0.5,py-0.5,s+1,Math.max(2,s*0.16));
+    }
+    var lg=ctx.createRadialGradient(px+s/2,py+s/2,1,px+s/2,py+s/2,s*1.4);
+    lg.addColorStop(0,"rgba(255,110,30,0.20)");lg.addColorStop(1,"rgba(255,110,30,0)");
+    ctx.fillStyle=lg;ctx.fillRect(px-s,py-s,s*3,s*3);
+  }
+}
+
+function drawCoin(px,py,s,c,r){
+  var bob=Math.sin(time*3+c*2+r)*s*0.05;
+  var cx=px+s/2,cy=py+s/2+bob,rad=s*0.32;
+  var spin=Math.abs(Math.cos(time*2+c));
+  ctx.save();ctx.translate(cx,cy);ctx.scale(Math.max(0.25,spin),1);
+  ctx.beginPath();ctx.arc(0,0,rad,0,Math.PI*2);
+  ctx.fillStyle="#ffd23f";ctx.fill();
+  ctx.lineWidth=Math.max(1.5,s*0.06);ctx.strokeStyle="#c98a10";ctx.stroke();
+  ctx.beginPath();ctx.arc(-rad*0.25,-rad*0.3,rad*0.35,0,Math.PI*2);
+  ctx.fillStyle="rgba(255,255,255,0.65)";ctx.fill();
+  ctx.restore();
+}
+
+function drawHero(){
+  var s=cellSz();
+  var px=ox()+hero.c*s,py=oy()+hero.r*s;
+  var cx=px+s,base=py+2*s;
+  var bob=(status==="play")?Math.sin(time*2.6)*s*0.045:0;
+  var hap=(status==="win");
+  // 影子
+  ctx.fillStyle="rgba(0,0,0,0.35)";
+  ctx.beginPath();ctx.ellipse(cx,base-s*0.06,s*0.6,s*0.14,0,0,Math.PI*2);ctx.fill();
+  // 披风
+  ctx.fillStyle="#c2361f";
+  ctx.beginPath();ctx.moveTo(cx-s*0.45,base-1.5*s+bob);
+  ctx.quadraticCurveTo(cx-s*1.05,base-0.9*s+bob,cx-s*0.75,base-0.15*s+bob);
+  ctx.quadraticCurveTo(cx-s*0.35,base-0.6*s+bob,cx-s*0.35,base-1.4*s+bob);
+  ctx.closePath();ctx.fill();
+  // 身体
+  ctx.fillStyle="#5b7bd5";rr(cx-s*0.5,base-1.35*s+bob,s*1.0,s*0.85,s*0.22);ctx.fill();
+  ctx.fillStyle="#38548f";ctx.fillRect(cx-s*0.5,base-0.72*s+bob,s*1.0,s*0.14);
+  // 腿
+  ctx.fillStyle="#2f4573";
+  ctx.fillRect(cx-s*0.36,base-0.55*s+bob,s*0.26,s*0.5);
+  ctx.fillRect(cx+s*0.1,base-0.55*s+bob,s*0.26,s*0.5);
+  // 头
+  ctx.beginPath();ctx.arc(cx,base-1.62*s+bob,s*0.42,0,Math.PI*2);
+  ctx.fillStyle="#ffcf9e";ctx.fill();
+  // 头盔
+  ctx.fillStyle="#cdd7e2";
+  ctx.beginPath();ctx.arc(cx,base-1.66*s+bob,s*0.43,Math.PI*1.02,Math.PI*1.98);ctx.fill();
+  ctx.fillRect(cx-s*0.43,base-1.68*s+bob,s*0.86,s*0.1);
+  ctx.fillStyle="#ff8a3d";
+  ctx.beginPath();ctx.arc(cx,base-2.1*s+bob,s*0.12,0,Math.PI*2);ctx.fill();
+  // 眼睛与表情
+  ctx.fillStyle="#2b1c12";
+  var ey=base-1.58*s+bob;
+  ctx.beginPath();ctx.arc(cx-s*0.14,ey,s*0.05,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(cx+s*0.14,ey,s*0.05,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#2b1c12";ctx.lineWidth=Math.max(1,s*0.045);
+  ctx.beginPath();
+  if(hap)ctx.arc(cx,base-1.42*s+bob,s*0.14,0.15*Math.PI,0.85*Math.PI);
+  else ctx.arc(cx,base-1.36*s+bob,s*0.1,0.2*Math.PI,0.8*Math.PI);
+  ctx.stroke();
+}
+
+function drawMonster(m){
+  if(m.dead)return;
+  var s=cellSz();
+  var px=ox()+m.c*s,py=oy()+m.r*s;
+  var cx=px+s/2,base=py+2*s;
+  var wob=(status==="play"&&!m.dead)?Math.sin(time*6+m.c)*s*0.05:0;
+  var look=(hero.c-m.c)>=0?1:-1;
+  ctx.fillStyle="rgba(0,0,0,0.3)";
+  ctx.beginPath();ctx.ellipse(cx,base-s*0.05,s*0.42,s*0.1,0,0,Math.PI*2);ctx.fill();
+  // 身体
+  ctx.fillStyle="#7c4dff";
+  ctx.beginPath();ctx.ellipse(cx,base-0.62*s+wob,s*0.42,s*0.62,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,0.12)";
+  ctx.beginPath();ctx.ellipse(cx-s*0.14,base-0.9*s+wob,s*0.14,s*0.2,0,0,Math.PI*2);ctx.fill();
+  // 角
+  ctx.fillStyle="#5b2fd6";
+  ctx.beginPath();ctx.moveTo(cx-s*0.26,base-1.1*s+wob);ctx.lineTo(cx-s*0.36,base-1.42*s+wob);ctx.lineTo(cx-s*0.1,base-1.22*s+wob);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(cx+s*0.26,base-1.1*s+wob);ctx.lineTo(cx+s*0.36,base-1.42*s+wob);ctx.lineTo(cx+s*0.1,base-1.22*s+wob);ctx.closePath();ctx.fill();
+  // 眼睛看向英雄
+  ctx.fillStyle="#fff";
+  ctx.beginPath();ctx.arc(cx-s*0.15,base-0.82*s+wob,s*0.12,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(cx+s*0.15,base-0.82*s+wob,s*0.12,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#201040";
+  ctx.beginPath();ctx.arc(cx-s*0.15+look*s*0.05,base-0.82*s+wob,s*0.055,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(cx+s*0.15+look*s*0.05,base-0.82*s+wob,s*0.055,0,Math.PI*2);ctx.fill();
+  // 嘴（尖牙）
+  ctx.fillStyle="#201040";
+  ctx.beginPath();ctx.ellipse(cx,base-0.52*s+wob,s*0.16,s*0.09,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#fff";
+  ctx.fillRect(cx-s*0.1,base-0.56*s+wob,s*0.05,s*0.06);
+  ctx.fillRect(cx+s*0.05,base-0.56*s+wob,s*0.05,s*0.06);
+}
+
+function drawPin(p){
+  var s=cellSz();
+  var cells=p.cells;
+  var minC=99,maxC=-1,minR=99,maxR=-1;
+  for(var i=0;i<cells.length;i++){minC=Math.min(minC,cells[i][0]);maxC=Math.max(maxC,cells[i][0]);minR=Math.min(minR,cells[i][1]);maxR=Math.max(maxR,cells[i][1]);}
+  var t=p.anim,len=(p.axis==="h"?(maxC-minC+1):(maxR-minR+1));
+  var slide=t*t*(len+1.4)*s;
+  var alpha=1-t;
+  ctx.save();ctx.globalAlpha=Math.max(0,alpha);
+  var x0=ox()+minC*s,y0=oy()+minR*s;
+  var barThick=s*0.34;
+  var glow=0.45+0.4*Math.sin(time*3+p.id*2);
+  ctx.shadowColor="rgba(255,190,60,"+glow+")";ctx.shadowBlur=10;
+  var g=ctx.createLinearGradient(0,y0,0,y0+s);
+  g.addColorStop(0,"#ffe07a");g.addColorStop(0.5,"#f7a417");g.addColorStop(1,"#c96a08");
+  ctx.fillStyle=g;
+  if(p.axis==="h"){
+    var yy=y0+(s-barThick)/2+(p.dir<0?0:0);
+    rr(x0+(p.dir<0?-slide:slide),yy,(maxC-minC+1)*s,barThick,barThick/2);ctx.fill();
+    var kx=x0+(p.dir<0?-slide:slide)+(p.dir<0?0:(maxC-minC+1)*s);
+    ctx.beginPath();ctx.arc(kx,yy+barThick/2,barThick*0.95,0,Math.PI*2);
+    ctx.fillStyle="#ffd75e";ctx.fill();ctx.strokeStyle="#a95d07";ctx.lineWidth=2;ctx.stroke();
+  }else{
+    var xx=x0+(s-barThick)/2;
+    rr(xx,y0+slide,barThick,(maxR-minR+1)*s,barThick/2);ctx.fill();
+    ctx.beginPath();ctx.arc(xx+barThick/2,y0+slide+(maxR-minR+1)*s,barThick*0.95,0,Math.PI*2);
+    ctx.fillStyle="#ffd75e";ctx.fill();ctx.strokeStyle="#a95d07";ctx.lineWidth=2;ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function render(){
+  var w=window.innerWidth,h=window.innerHeight;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  var sx=0,sy=0;
+  if(shakeT>0){sx=(Math.random()-0.5)*2*shakeMag*(shakeT);sy=(Math.random()-0.5)*2*shakeMag*(shakeT);}
+  ctx.save();ctx.translate(sx,sy);
+  drawBG(w,h);
+  var s=cellSz(),X0=ox(),Y0=oy();
+  // 井区背景
+  ctx.fillStyle="rgba(8,4,2,0.55)";
+  rr(X0-6,Y0-6,COLS*s+12,ROWS*s+12,14);ctx.fill();
+  ctx.strokeStyle="rgba(247,164,23,0.35)";ctx.lineWidth=2;
+  rr(X0-6,Y0-6,COLS*s+12,ROWS*s+12,14);ctx.stroke();
+  // 格子
+  var c,r,v;
+  for(r=0;r<ROWS;r++)for(c=0;c<COLS;c++){
+    v=grid[gi(c,r)];
+    var px=X0+c*s,py=Y0+r*s;
+    if(v===WALL)drawWallCell(px,py,s,c,r);
+    else if(v===STONE){
+      ctx.fillStyle="#7d8797";rr(px+1,py+1,s-2,s-2,4);ctx.fill();
+      ctx.fillStyle="rgba(255,255,255,0.16)";ctx.fillRect(px+2,py+2,s-4,2);
+      ctx.fillStyle="rgba(0,0,0,0.22)";ctx.fillRect(px+2,py+s-4,s-4,2);
+    }
+    else if(v===WATER||v===LAVA)drawLiquidCell(px,py,s,v,c,r);
+    else if(v===COIN)drawCoin(px,py,s,c,r);
+  }
+  // 拉环
+  for(var i=0;i<pins.length;i++)drawPin(pins[i]);
+  drawMonsterFor();
+  drawHero();
+  // 粒子
+  for(i=0;i<parts.length;i++){var p=parts[i];
+    ctx.globalAlpha=Math.max(0,p.life/p.max);
+    ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  // 危险红晕
+  if(danger>0&&(status==="play")){
+    var a=0.1+0.12*Math.abs(Math.sin(time*5));
+    ctx.fillStyle="rgba(255,40,0,"+(a*danger).toFixed(3)+")";
+    ctx.fillRect(0,0,w,h);
+  }
+  ctx.restore();
+}
+function drawMonsterFor(){for(var i=0;i<monsters.length;i++)drawMonster(monsters[i]);}
+/* ================= 界面控制 ================= */
+function hideOverlays(){
+  ["scrStart","scrWin","scrFail","scrPause","scrClear"].forEach(function(id){$(id).classList.add("hidden");});
+  $("hud").classList.remove("hidden");
+}
+function updateHUD(){
+  var L=LEVELS[curLevel-1];
+  $("lvlPill").innerHTML="第 <b>"+curLevel+"</b>/8 关 · "+L.name;
+  $("coinPill").textContent="🪙 "+(coinsTotal-coinsLeft)+"/"+coinsTotal;
+  $("btnUndo").disabled=(undoStack.length===0);
+  $("bestLine").textContent="最高纪录：第 "+best+" 关";
+}
+var toastTimers=[];
+function toast(msg,dur){
+  var box=$("toasts");
+  var el=document.createElement("div");el.className="toast";el.textContent=msg;
+  box.appendChild(el);
+  while(box.children.length>3)box.removeChild(box.firstChild);
+  setTimeout(function(){el.classList.add("out");setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},320);},dur||2200);
+}
+var hintTimer=null;
+function showHint(show){
+  var el=$("hintBubble");
+  if(show===false){el.classList.add("hidden");return;}
+  el.textContent="💡 "+LEVELS[curLevel-1].hint;
+  el.classList.remove("hidden");
+  if(hintTimer)clearTimeout(hintTimer);
+  hintTimer=setTimeout(function(){el.classList.add("hidden");},4600);
+}
+function goStart(){
+  screen="start";status="idle";
+  loadLevel(curLevel);status="idle";
+  $("hud").classList.add("hidden");
+  $("scrStart").classList.remove("hidden");
+  renderChips();updateHUD();
+}
+function startGame(idx){
+  curLevel=clamp(idx||curLevel,1,8);
+  screen="game";
+  loadLevel(curLevel);
+}
+function renderChips(){
+  var box=$("chips");box.innerHTML="";
+  for(var i=1;i<=8;i++){
+    var b=document.createElement("button");b.className="chip"+(i<=best?"":(" locked"))+(i===curLevel?" cur":"");
+    b.textContent=i<=best?String(i):"🔒";
+    (function(n){b.addEventListener("click",function(){
+      if(n>best){toast("先通关前面的关卡吧！");return;}
+      startGame(n);
+    });})(i);
+    box.appendChild(b);
+  }
+}
+
+/* ================= 输入 ================= */
+function canvasCell(e){
+  var rect=cvs.getBoundingClientRect();
+  var x=e.clientX-rect.left,y=e.clientY-rect.top;
+  return {c:Math.floor((x-ox())/cellSz()),r:Math.floor((y-oy())/cellSz())};
+}
+cvs.addEventListener("pointerdown",function(e){
+  e.preventDefault();
+  if(screen!=="game"||status!=="play")return;
+  var p=canvasCell(e);
+  if(p.c<0||p.c>=COLS||p.r<0||p.r>=ROWS)return;
+  var id=pinLayer[gi(p.c,p.r)];
+  if(id>0){for(var i=0;i<pins.length;i++)if(pins[i].id===id){pullPin(pins[i]);break;}}
+},false);
+cvs.addEventListener("pointermove",function(e){
+  if(screen!=="game"||status!=="play"){cvs.style.cursor="default";return;}
+  var p=canvasCell(e);
+  var hit=(p.c>=0&&p.c<COLS&&p.r>=0&&p.r<ROWS&&pinLayer[gi(p.c,p.r)]>0);
+  cvs.style.cursor=hit?"pointer":"default";
+},false);
+function togglePause(){
+  if(screen!=="game")return;
+  if(status==="play"){status="paused";$("scrPause").classList.remove("hidden");}
+  else if(status==="paused"){status="play";$("scrPause").classList.add("hidden");}
+}
+window.addEventListener("keydown",function(e){
+  var k=e.key||e.keyCode;
+  if(k==="p"||k==="P"||k==="Escape"||k===27||k===80){e.preventDefault();togglePause();}
+},false);
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden&&status==="play"&&screen==="game")togglePause();
+});
+
+/* ================= 按钮绑定 ================= */
+$("btnStart").addEventListener("click",function(){startGame(curLevel);});
+$("btnDownload").addEventListener("click",function(){toast("这已经是完整版啦 ;)");});
+$("adClose").addEventListener("click",function(){toast("别点了，这个 ✕ 也是装饰啦 ;)");});
+$("btnHint").addEventListener("click",function(){showHint(true);});
+$("btnUndo").addEventListener("click",function(){undo();});
+$("btnRetry").addEventListener("click",function(){loadLevel(curLevel);});
+$("btnPause").addEventListener("click",function(){togglePause();});
+$("btnResume").addEventListener("click",function(){togglePause();});
+$("btnPauseUndo").addEventListener("click",function(){undo();});
+$("btnPauseRetry").addEventListener("click",function(){loadLevel(curLevel);});
+$("btnPauseHome").addEventListener("click",function(){goStart();});
+$("btnNext").addEventListener("click",function(){startGame(Math.min(curLevel+1,8));});
+$("btnWinRetry").addEventListener("click",function(){loadLevel(curLevel);});
+$("btnReplayAll").addEventListener("click",function(){startGame(1);});
+$("btnBackHome").addEventListener("click",function(){goStart();});
+$("btnFailRetry").addEventListener("click",function(){loadLevel(curLevel);});
+$("btnFailUndo").addEventListener("click",function(){undo();});
+
+/* ================= 广告页动效 ================= */
+var adIdx=0;
+setInterval(function(){
+  if($("scrStart").classList.contains("hidden"))return;
+  adIdx=(adIdx+1)%adSubs.length;
+  var el=$("adSub");el.style.opacity="0";
+  setTimeout(function(){el.textContent=adSubs[adIdx];el.style.opacity="1";},200);
+},2400);
+$("adSub").style.transition="opacity .2s";
+var adNum=999999;
+setInterval(function(){
+  if($("scrStart").classList.contains("hidden"))return;
+  adNum+=Math.floor(Math.random()*7)+1;
+  $("adNum").textContent=adNum+"+";
+},900);
+
+/* ================= 主循环 ================= */
+var last=performance.now(),acc=0;
+function frame(now){
+  var dt=(now-last)/1000;last=now;
+  if(dt>0.25)dt=0.25;
+  time+=dt;
+  if(shakeT>0)shakeT=Math.max(0,shakeT-dt);
+  if(screen==="game"&&status==="play"){
+    acc+=dt;var steps=0;
+    while(acc>=STEP&&steps<6){simTick();acc-=STEP;steps++;if(status!=="play")break;}
+    if(steps>=6)acc=0;
+  }else acc=0;
+  for(var i=0;i<pins.length;i++){if(pins[i].pulled&&pins[i].anim<1)pins[i].anim=Math.min(1,pins[i].anim+dt*2.6);}
+  updateParts(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+/* ================= 启动 ================= */
+resize();
+goStart();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

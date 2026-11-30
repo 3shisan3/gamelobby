@@ -1,0 +1,1 @@
+{"id":"gomoku","name":"五子棋","category":"棋类","tags":["棋类","五连","人机","双人"],"desc":"15路木纹棋盘五子棋，启发式评分AI攻防兼顾，五连高亮可悔棋。","version":"1.0.0","author":"GameLobby","emoji":"⚫","color":["#d97706","#92400e"]}
