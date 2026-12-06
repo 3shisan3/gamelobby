@@ -74,6 +74,8 @@ python -m http.server 8080
 
 任意静态托管都能直接上线（GitHub Pages / Cloudflare Pages / Nginx / 对象存储），把仓库根目录当站点根即可，不需要任何配置。
 
+> 支持作者 · 购买打包版（离线盒/源码包）→ <https://sszc.space/buy/>
+
 ## 分支说明
 
 | 分支 | 内容 | 依赖 |
