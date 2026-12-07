@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>折线穿梭 · 按住上升松开下降，穿梭机关隧道</title>
+<style>
+:root{
+  --bg:#060b16;
+  --panel:rgba(13,22,42,.86);
+  --border:rgba(125,211,252,.22);
+  --text:#eef6ff;
+  --muted:#94a8c7;
+  --accent:#38bdf8;
+  --accent2:#a78bfa;
+  --gold:#fbbf24;
+  --danger:#fb7185;
+  --ok:#34d399;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:radial-gradient(900px 600px at 50% 0%,#101f3d 0%,#060b16 68%);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+#app{
+  width:100%;
+  height:100%;
+  height:100dvh;
+  max-width:100vw;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  /* 左上角 44px 留给站点悬浮导航 #gl-nav */
+  padding-top:46px;
+}
+.hud{
+  flex:none;
+  width:100%;
+  max-width:980px;
+  margin:0 auto;
+  padding:4px 10px 8px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.stats{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.pill{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:5px 10px;
+  display:flex;
+  align-items:baseline;
+  gap:5px;
+  min-height:36px;
+}
+.pill .lbl{
+  font-size:11px;
+  color:var(--muted);
+  letter-spacing:.04em;
+}
+.pill .val{
+  font-size:16px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  color:var(--text);
+}
+.pill.score .val{color:#7dd3fc}
+.pill.best .val{color:var(--gold)}
+.pill.combo .val{color:var(--ok)}
+.actions{
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.btn{
+  min-width:44px;
+  min-height:44px;
+  padding:0 12px;
+  border-radius:11px;
+  border:1px solid var(--border);
+  background:var(--panel);
+  color:var(--text);
+  font-family:inherit;
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+  transition:transform .12s,background .15s,border-color .15s;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+}
+.btn:hover{background:rgba(56,189,248,.16);border-color:rgba(125,211,252,.5)}
+.btn:active{transform:scale(.96)}
+.btn.primary{
+  background:linear-gradient(135deg,#0ea5e9,#8b5cf6);
+  border-color:transparent;
+  color:#fff;
+  padding:0 24px;
+  min-height:48px;
+  font-size:16px;
+  box-shadow:0 8px 24px rgba(14,165,233,.32);
+}
+.btn.primary:hover{filter:brightness(1.08)}
+.stage-wrap{
+  position:relative;
+  flex:1;
+  min-height:0;
+  width:100%;
+  max-width:980px;
+  margin:0 auto;
+  padding:0 10px 8px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.canvas-box{
+  position:relative;
+  flex:1;
+  min-height:0;
+  width:100%;
+  border-radius:16px;
+  overflow:hidden;
+  border:1px solid var(--border);
+  background:#050914;
+  box-shadow:0 14px 40px rgba(0,0,0,.45);
+}
+#cv{
+  display:block;
+  width:100%;
+  height:100%;
+  touch-action:none;
+}
+.sector-toast{
+  position:absolute;
+  top:14px;
+  left:50%;
+  transform:translateX(-50%) translateY(-10px);
+  padding:6px 14px;
+  border-radius:999px;
+  background:rgba(15,23,42,.88);
+  border:1px solid rgba(125,211,252,.45);
+  color:#e0f2fe;
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:.06em;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity .25s,transform .25s;
+  white-space:nowrap;
+}
+.sector-toast.show{
+  opacity:1;
+  transform:translateX(-50%) translateY(0);
+}
+.overlay{
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+  background:rgba(5,10,22,.72);
+  backdrop-filter:blur(5px);
+  z-index:10;
+}
+.overlay[hidden]{display:none}
+.card{
+  width:100%;
+  max-width:360px;
+  background:linear-gradient(165deg,rgba(17,28,54,.96),rgba(9,16,32,.96));
+  border:1px solid rgba(125,211,252,.32);
+  border-radius:18px;
+  padding:22px 20px;
+  text-align:center;
+  box-shadow:0 20px 50px rgba(0,0,0,.55);
+}
+.card .badge{
+  display:inline-block;
+  font-size:12px;
+  color:#7dd3fc;
+  background:rgba(56,189,248,.14);
+  border:1px solid rgba(56,189,248,.32);
+  border-radius:999px;
+  padding:3px 10px;
+  margin-bottom:10px;
+}
+.card h1,.card h2{
+  font-size:24px;
+  margin-bottom:8px;
+  letter-spacing:.04em;
+}
+.card p{
+  font-size:13.5px;
+  line-height:1.65;
+  color:var(--muted);
+  margin-bottom:14px;
+}
+.tips{
+  text-align:left;
+  background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:12px;
+  padding:10px 12px;
+  margin-bottom:16px;
+  font-size:12.5px;
+  color:#cbd5e1;
+  line-height:1.7;
+}
+.tips b{color:#7dd3fc}
+.summary{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:8px;
+  margin-bottom:16px;
+}
+.sum-item{
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:11px;
+  padding:8px;
+}
+.sum-item .k{font-size:11px;color:var(--muted)}
+.sum-item .v{font-size:19px;font-weight:700;margin-top:2px;color:#fff}
+.sum-item.hi .v{color:var(--gold)}
+.btn-row{
+  display:flex;
+  gap:10px;
+  justify-content:center;
+  flex-wrap:wrap;
+}
+.foot-bar{
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding-bottom:2px;
+}
+.ctrl-hint{
+  font-size:12px;
+  color:var(--muted);
+}
+.pedal{
+  flex:none;
+  min-width:136px;
+  min-height:46px;
+  padding:0 18px;
+  border-radius:13px;
+  border:1px solid rgba(125,211,252,.42);
+  background:linear-gradient(135deg,rgba(14,165,233,.28),rgba(139,92,246,.28));
+  color:#f0f9ff;
+  font-family:inherit;
+  font-size:14px;
+  font-weight:700;
+  cursor:pointer;
+  touch-action:none;
+  transition:background .1s,transform .1s;
+}
+.pedal.on{
+  background:linear-gradient(135deg,#0ea5e9,#8b5cf6);
+  transform:scale(.97);
+  box-shadow:0 0 18px rgba(56,189,248,.45);
+}
+@media (max-width:540px){
+  .hud{padding:2px 8px 6px;gap:6px}
+  .pill{padding:4px 8px;min-height:34px}
+  .pill .val{font-size:15px}
+  .btn{padding:0 10px;font-size:12.5px}
+  .stage-wrap{padding:0 8px 8px;gap:6px}
+  .ctrl-hint{font-size:11px}
+  .pedal{flex:1;min-width:0}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hud">
+    <div class="stats">
+      <div class="pill score"><span class="lbl">分数</span><span class="val" id="score">0</span></div>
+      <div class="pill best"><span class="lbl">最高</span><span class="val" id="best">0</span></div>
+      <div class="pill"><span class="lbl">区段</span><span class="val" id="sector">1</span></div>
+      <div class="pill combo"><span class="lbl">连击</span><span class="val" id="combo">×1</span></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btnMute" type="button" title="切换音效">🔊</button>
+      <button class="btn" id="btnPause" type="button" title="暂停 (P/Esc)">暂停</button>
+      <button class="btn" id="btnRestart" type="button" title="重新开始 (R)">重开</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <div class="canvas-box">
+      <canvas id="cv" aria-label="折线穿梭游戏画布"></canvas>
+      <div class="sector-toast" id="toast">区段 2 · 通道提速</div>
+
+      <div class="overlay" id="ovStart">
+        <div class="card">
+          <div class="badge">🌠 单键极限穿梭</div>
+          <h1>折线穿梭</h1>
+          <p>驾驭光梭沿 45° 折线穿过霓虹隧道，连续拾取晶块叠高倍率，撞壁或碰刺即刻结束。</p>
+          <div class="tips">
+            <div><b>按住</b> 屏幕 / 鼠标 / 空格 / ↑ / W：<b>45° 上升</b></div>
+            <div><b>松开</b>（或按 ↓ / S）：<b>45° 下降</b></div>
+            <div><b>P / Esc</b> 暂停 · <b>R</b> 重开 · <b>M</b> 静音</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn primary" id="btnStart" type="button">开始穿梭</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay" id="ovPause" hidden>
+        <div class="card">
+          <div class="badge">⏸ 已暂停</div>
+          <h2>稍作休整</h2>
+          <p>按 P / Esc 或点击继续回到隧道。</p>
+          <div class="btn-row">
+            <button class="btn primary" id="btnResume" type="button">继续</button>
+            <button class="btn" id="btnPauseRestart" type="button">重开</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay" id="ovOver" hidden>
+        <div class="card">
+          <div class="badge" id="overBadge">💥 撞击障壁</div>
+          <h2>本局结束</h2>
+          <div class="summary">
+            <div class="sum-item"><div class="k">本局得分</div><div class="v" id="finScore">0</div></div>
+            <div class="sum-item hi"><div class="k">历史最高</div><div class="v" id="finBest">0</div></div>
+            <div class="sum-item"><div class="k">到达区段</div><div class="v" id="finSector">1</div></div>
+            <div class="sum-item"><div class="k">收集晶块</div><div class="v" id="finGems">0</div></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn primary" id="btnRetry" type="button">再来一局</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot-bar">
+      <div class="ctrl-hint">按住画布 / 按钮 / 空格上升，松开下降</div>
+      <button class="pedal" id="btnThrust" type="button">▲ 按住上升</button>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ==================== 可调参数 ==================== */
+  var BEST_KEY = 'gl_wave-glide_best';
+  var WORLD_H = 440;             // 隧道逻辑高度（居中适配桌面与竖屏）
+  var BASE_SPEED = 245;          // 初始横向速度（逻辑像素/秒）
+  var MAX_SPEED = 450;           // 最高横向速度
+  var SPEED_PER_SECTOR = 28;     // 每升一个区段增加的速度
+  var SECTOR_DIST = 1450;        // 每个区段的推进距离
+  var PLAYER_R = 7.5;            // 玩家判定半径（宽容碰撞）
+  var SEG_STEP = 110;            // 隧道折线节点横向间距
+  var COMBO_WINDOW = 3.2;        // 晶块连击保持时间（秒）
+  var PALETTES = [
+    { name: '极光青', line: '#38bdf8', glow: 'rgba(56,189,248,.38)', wall: '#102646', wallEdge: '#38bdf8', bg1: '#050b18', bg2: '#09152c' },
+    { name: '翡翠脉冲', line: '#34d399', glow: 'rgba(52,211,153,.38)', wall: '#0c2b28', wallEdge: '#34d399', bg1: '#041214', bg2: '#082022' },
+    { name: '琥珀熔流', line: '#fbbf24', glow: 'rgba(251,191,36,.38)', wall: '#2e1d0b', wallEdge: '#f59e0b', bg1: '#120b05', bg2: '#221409' },
+    { name: '霓虹紫电', line: '#c084fc', glow: 'rgba(192,132,252,.38)', wall: '#25123c', wallEdge: '#c084fc', bg1: '#0d0718', bg2: '#1a0e2e' },
+    { name: '赤焰超频', line: '#fb7185', glow: 'rgba(251,113,133,.40)', wall: '#36111c', wallEdge: '#fb7185', bg1: '#14060b', bg2: '#260b14' }
+  ];
+
+  /* ==================== DOM 引用 ==================== */
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var elScore = document.getElementById('score');
+  var elBest = document.getElementById('best');
+  var elSector = document.getElementById('sector');
+  var elCombo = document.getElementById('combo');
+  var elToast = document.getElementById('toast');
+  var ovStart = document.getElementById('ovStart');
+  var ovPause = document.getElementById('ovPause');
+  var ovOver = document.getElementById('ovOver');
+  var elOverBadge = document.getElementById('overBadge');
+  var elFinScore = document.getElementById('finScore');
+  var elFinBest = document.getElementById('finBest');
+  var elFinSector = document.getElementById('finSector');
+  var elFinGems = document.getElementById('finGems');
+  var btnStart = document.getElementById('btnStart');
+  var btnResume = document.getElementById('btnResume');
+  var btnPauseRestart = document.getElementById('btnPauseRestart');
+  var btnRetry = document.getElementById('btnRetry');
+  var btnPause = document.getElementById('btnPause');
+  var btnRestart = document.getElementById('btnRestart');
+  var btnMute = document.getElementById('btnMute');
+  var btnThrust = document.getElementById('btnThrust');
+
+  /* ==================== 本地存档 ==================== */
+  function loadBest() {
+    try {
+      var v = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+      return isFinite(v) && v > 0 ? v : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+  function saveBest(v) {
+    try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {}
+  }
+
+  /* ==================== Web Audio 合成音效 ==================== */
+  var audioCtx = null;
+  var muted = false;
+  function ensureAudio() {
+    if (muted) return null;
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+  function tone(freq, dur, type, vol, slideTo) {
+    var ac = ensureAudio();
+    if (!ac) return;
+    try {
+      var now = ac.currentTime;
+      var osc = ac.createOscillator();
+      var g = ac.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol || 0.08, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g);
+      g.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    } catch (e) {}
+  }
+  function sfxStart() { tone(330, 0.09, 'triangle', 0.07, 520); }
+  function sfxGem(combo) {
+    var notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    var f = notes[Math.min(combo, notes.length - 1)];
+    tone(f, 0.12, 'sine', 0.09, f * 1.18);
+  }
+  function sfxGate() { tone(440, 0.14, 'triangle', 0.07, 660); }
+  function sfxSector() {
+    tone(440, 0.12, 'sine', 0.08, 554);
+    setTimeout(function () { tone(659, 0.18, 'sine', 0.08, 880); }, 90);
+  }
+  function sfxCrash() {
+    tone(180, 0.24, 'sawtooth', 0.12, 48);
+    tone(110, 0.30, 'square', 0.08, 36);
+  }
+
+  /* ==================== 视口与缩放 ==================== */
+  var view = { w: 800, h: 500, dpr: 1, scale: 1, worldW: 720, offY: 30, playerScreenX: 160 };
+  function resize() {
+    var rect = cv.parentElement.getBoundingClientRect();
+    var w = Math.max(240, Math.floor(rect.width));
+    var h = Math.max(240, Math.floor(rect.height));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.floor(w * dpr);
+    cv.height = Math.floor(h * dpr);
+    view.w = w;
+    view.h = h;
+    view.dpr = dpr;
+    // 兼顾桌面横屏与手机竖屏：确保至少能看到 520 逻辑宽度的前方通道
+    var sByH = h / (WORLD_H + 32);
+    var sByW = w / 520;
+    view.scale = Math.min(sByH, sByW);
+    view.worldW = w / view.scale;
+    view.offY = (h - WORLD_H * view.scale) * 0.5;
+    view.playerScreenX = Math.max(72, Math.min(view.worldW * 0.25, 200));
+  }
+
+  /* ==================== 输入状态 ==================== */
+  var input = {
+    keyHold: false,
+    ptrHold: false,
+    tapTimer: 0,
+    keyDownAt: 0,
+    ptrDownAt: 0
+  };
+  function isAscending() {
+    return input.keyHold || input.ptrHold || input.tapTimer > 0;
+  }
+  function updatePedalVisual() {
+    btnThrust.classList.toggle('on', isAscending());
+  }
+
+  /* ==================== 游戏状态 ==================== */
+  var state = 'ready'; // ready | playing | paused | over
+  var bestScore = loadBest();
+  elBest.textContent = String(bestScore);
+
+  var G = null;
+  var toastTimer = 0;
+
+  function showToast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    toastTimer = 2.0;
+  }
+
+  function createStars() {
+    var arr = [];
+    for (var i = 0; i < 42; i++) {
+      arr.push({
+        x: Math.random() * 1000,
+        y: Math.random() * WORLD_H,
+        r: 0.7 + Math.random() * 1.6,
+        sp: 0.15 + Math.random() * 0.35,
+        a: 0.2 + Math.random() * 0.55
+      });
+    }
+    return arr;
+  }
+
+  function resetGame() {
+    input.keyHold = false;
+    input.ptrHold = false;
+    input.tapTimer = 0;
+    updatePedalVisual();
+
+    G = {
+      camX: 0,
+      dist: 0,
+      bonusScore: 0,
+      score: 0,
+      sector: 1,
+      gemsCollected: 0,
+      combo: 0,
+      comboTimer: 0,
+      nearMissCooldown: 0,
+      shake: 0,
+      time: 0,
+      speed: BASE_SPEED,
+      px: 0,
+      py: WORLD_H * 0.5,
+      vy: 0,
+      angle: 0,
+      trail: [],
+      nodes: [],       // {x, top, bot}
+      hazards: [],     // 棱柱/移动阻块
+      gates: [],       // 脉冲光门
+      gems: [],        // 晶块
+      particles: [],
+      popups: [],
+      stars: createStars(),
+      nextNodeX: 0,
+      lastCenter: WORLD_H * 0.5,
+      lastHalfGap: 145,
+      segIndex: 0
+    };
+
+    // 初始化安全起飞段与前方隧道
+    buildInitialTunnel();
+    G.trail.push({ x: G.px, y: G.py });
+    syncHUD();
+  }
+
+  function buildInitialTunnel() {
+    // 起始宽阔平直安全区（左延 2 段避免开局左边缘留缝，确保前 2 秒平滑上手且有晶块可吃）
+    for (var i = -2; i <= 6; i++) {
+      var x = i * SEG_STEP;
+      var halfGap = i < 4 ? 150 : 138;
+      G.nodes.push({ x: x, top: WORLD_H * 0.5 - halfGap, bot: WORLD_H * 0.5 + halfGap });
+      if (i === 2 || i === 4 || i === 5) {
+        G.gems.push({ x: x, y: WORLD_H * 0.5 + (i === 4 ? -28 : i === 5 ? 24 : 0), r: 10, taken: false, phase: i });
+      }
+      G.nextNodeX = x + SEG_STEP;
+      G.segIndex = i + 1;
+    }
+    G.lastCenter = WORLD_H * 0.5;
+    G.lastHalfGap = 138;
+    ensureTunnelAhead();
+  }
+
+  function ensureTunnelAhead() {
+    var targetX = G.camX + view.worldW + 460;
+    while (G.nextNodeX <= targetX) {
+      var x = G.nextNodeX;
+      var sec = Math.floor(x / SECTOR_DIST) + 1;
+      // 通道半宽随区段温和收窄，下限 72（总宽 144，保持公平可过）
+      var minHalf = Math.max(72, 122 - (sec - 1) * 9);
+      var maxHalf = Math.max(96, 146 - (sec - 1) * 8);
+      var targetHalf = minHalf + Math.random() * (maxHalf - minHalf);
+      // 每次节点变化受限于 36° 斜率内（远小于玩家 45° 爬升/俯冲能力）
+      var maxShift = SEG_STEP * 0.62;
+      var desiredCenter = G.lastCenter + (Math.random() * 2 - 1) * maxShift;
+      var margin = targetHalf + 26;
+      desiredCenter = Math.max(margin, Math.min(WORLD_H - margin, desiredCenter));
+
+      var halfGap = G.lastHalfGap * 0.45 + targetHalf * 0.55;
+      var topY = Math.max(18, desiredCenter - halfGap);
+      var botY = Math.min(WORLD_H - 18, desiredCenter + halfGap);
+      if (botY - topY < minHalf * 1.9) {
+        var mid = (topY + botY) * 0.5;
+        topY = Math.max(18, mid - minHalf);
+        botY = Math.min(WORLD_H - 18, mid + minHalf);
+      }
+
+      G.nodes.push({ x: x, top: topY, bot: botY });
+      var midY = (topY + botY) * 0.5;
+      var span = botY - topY;
+
+      // 生成晶块 / 棱柱 / 脉冲光门 / 移动阻块
+      var idx = G.segIndex;
+      if (idx % 7 === 0 && span >= 166) {
+        // 脉冲光门：中间留出至少 106 宽的安全窗口
+        var gapH = Math.max(106, Math.min(136, span * 0.60));
+        var winCenter = topY + gapH * 0.5 + 14 + Math.random() * Math.max(2, span - gapH - 28);
+        G.gates.push({
+          x: x,
+          top: topY,
+          bot: botY,
+          winTop: winCenter - gapH * 0.5,
+          winBot: winCenter + gapH * 0.5,
+          w: 14,
+          passed: false
+        });
+        G.gems.push({ x: x, y: winCenter, r: 10, taken: false, phase: idx * 0.7 });
+      } else if (idx % 5 === 0 && span >= 195) {
+        // 宽通道悬浮菱形棱柱（或区段3+ 缓慢上下往复）
+        var isMoving = sec >= 3 && (idx % 10 === 0);
+        var hr = Math.min(24, span * 0.13);
+        var amp = isMoving ? Math.max(16, (span - hr * 2 - 110) * 0.38) : 0;
+        var baseY = midY + (Math.random() - 0.5) * Math.min(34, span * 0.14);
+        G.hazards.push({
+          x: x,
+          y: baseY,
+          baseY: baseY,
+          r: hr,
+          amp: amp,
+          freq: 1.5 + Math.random() * 0.7,
+          phase: Math.random() * Math.PI * 2,
+          moving: isMoving
+        });
+        // 在较宽一侧放晶块引导走线
+        var gemY = (baseY - topY > botY - baseY) ? (topY + baseY - hr) * 0.5 : (baseY + hr + botY) * 0.5;
+        G.gems.push({ x: x, y: gemY, r: 10, taken: false, phase: idx });
+      } else if (idx % 2 === 0) {
+        // 沿通道弧线分布晶块
+        var offset = (Math.random() * 2 - 1) * Math.max(12, span * 0.24);
+        G.gems.push({ x: x, y: midY + offset, r: 10, taken: false, phase: idx * 0.5 });
+      }
+
+      G.lastCenter = midY;
+      G.lastHalfGap = span * 0.5;
+      G.nextNodeX += SEG_STEP;
+      G.segIndex++;
+    }
+  }
+
+  function getTunnelBoundsAt(wx) {
+    var nodes = G.nodes;
+    if (nodes.length < 2) return { top: 40, bot: WORLD_H - 40 };
+    var idx = Math.floor((wx - nodes[0].x) / SEG_STEP);
+    if (idx < 0) return { top: nodes[0].top, bot: nodes[0].bot };
+    if (idx >= nodes.length - 1) {
+      var last = nodes[nodes.length - 1];
+      return { top: last.top, bot: last.bot };
+    }
+    var a = nodes[idx];
+    var b = nodes[idx + 1];
+    var t = (wx - a.x) / (b.x - a.x);
+    return {
+      top: a.top + (b.top - a.top) * t,
+      bot: a.bot + (b.bot - a.bot) * t
+    };
+  }
+
+  function spawnParticles(wx, wy, color, count, speed) {
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = (0.35 + Math.random() * 0.85) * speed;
+      G.particles.push({
+        x: wx,
+        y: wy,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        r: 2 + Math.random() * 2.8,
+        color: color
+      });
+    }
+  }
+
+  function addPopup(wx, wy, text, color) {
+    G.popups.push({ x: wx, y: wy, text: text, color: color, life: 0.85, maxLife: 0.85 });
+  }
+
+  function syncHUD() {
+    elScore.textContent = String(G.score);
+    elBest.textContent = String(bestScore);
+    elSector.textContent = String(G.sector);
+    var mult = Math.min(5, Math.max(1, G.combo));
+    elCombo.textContent = '×' + mult;
+  }
+
+  function triggerGameOver(reason) {
+    state = 'over';
+    G.shake = 14;
+    sfxCrash();
+    spawnParticles(G.px, G.py, '#fb7185', 26, 210);
+    spawnParticles(G.px, G.py, '#fef08a', 14, 150);
+    if (G.score > bestScore) {
+      bestScore = G.score;
+      saveBest(bestScore);
+    }
+    syncHUD();
+    elOverBadge.textContent = reason || '💥 撞击障壁';
+    elFinScore.textContent = String(G.score);
+    elFinBest.textContent = String(bestScore);
+    elFinSector.textContent = String(G.sector);
+    elFinGems.textContent = String(G.gemsCollected);
+    ovOver.hidden = false;
+    input.keyHold = false;
+    input.ptrHold = false;
+    input.tapTimer = 0;
+    updatePedalVisual();
+  }
+
+  function startGame() {
+    resetGame();
+    ovStart.hidden = true;
+    ovPause.hidden = true;
+    ovOver.hidden = true;
+    state = 'playing';
+    sfxStart();
+  }
+
+  function togglePause(forcePause) {
+    if (state === 'playing') {
+      state = 'paused';
+      input.keyHold = false;
+      input.ptrHold = false;
+      input.tapTimer = 0;
+      updatePedalVisual();
+      ovPause.hidden = false;
+    } else if (state === 'paused' && !forcePause) {
+      ovPause.hidden = true;
+      state = 'playing';
+      lastTs = performance.now();
+    }
+  }
+
+  /* ==================== 主逻辑更新 ==================== */
+  function update(dt) {
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) elToast.classList.remove('show');
+    }
+    if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 36);
+
+    // 粒子和飘字在结束界面也继续播完
+    for (var pi = G.particles.length - 1; pi >= 0; pi--) {
+      var p = G.particles[pi];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) G.particles.splice(pi, 1);
+    }
+    for (var fi = G.popups.length - 1; fi >= 0; fi--) {
+      var f = G.popups[fi];
+      f.y -= 38 * dt;
+      f.life -= dt;
+      if (f.life <= 0) G.popups.splice(fi, 1);
+    }
+
+    if (state !== 'playing') return;
+
+    G.time += dt;
+    if (input.tapTimer > 0) {
+      input.tapTimer = Math.max(0, input.tapTimer - dt);
+      if (input.tapTimer === 0) updatePedalVisual();
+    }
+    if (G.comboTimer > 0) {
+      G.comboTimer -= dt;
+      if (G.comboTimer <= 0) G.combo = 0;
+    }
+    if (G.nearMissCooldown > 0) G.nearMissCooldown -= dt;
+
+    // 速度与区段
+    var newSector = Math.floor(G.dist / SECTOR_DIST) + 1;
+    if (newSector > G.sector) {
+      G.sector = newSector;
+      var pal = PALETTES[(G.sector - 1) % PALETTES.length];
+      showToast('区段 ' + G.sector + ' · ' + pal.name);
+      sfxSector();
+    }
+    G.speed = Math.min(MAX_SPEED, BASE_SPEED + (G.sector - 1) * SPEED_PER_SECTOR);
+
+    // 核心折线运动：按住 45° 上升，松开 45° 下降（vy = ±speed）
+    var up = isAscending();
+    var targetVy = up ? -G.speed : G.speed;
+    G.vy = targetVy;
+    var dx = G.speed * dt;
+    G.px += dx;
+    G.py += G.vy * dt;
+    G.dist += dx;
+    G.camX = G.px - view.playerScreenX;
+
+    // 机身倾斜角快速转向 ±45°
+    var targetAng = up ? -Math.PI * 0.25 : Math.PI * 0.25;
+    G.angle += (targetAng - G.angle) * Math.min(1, dt * 26);
+
+    // 记录轨迹点
+    G.trail.push({ x: G.px, y: G.py });
+    var minTrailX = G.camX - 80;
+    while (G.trail.length > 2 && G.trail[0].x < minTrailX) G.trail.shift();
+
+    // 推进隧道生成并回收离开屏幕左侧的元素
+    ensureTunnelAhead();
+    var cullX = G.camX - SEG_STEP * 2;
+    while (G.nodes.length > 4 && G.nodes[1].x < cullX) G.nodes.shift();
+    while (G.hazards.length && G.hazards[0].x < cullX) G.hazards.shift();
+    while (G.gates.length && G.gates[0].x < cullX) G.gates.shift();
+    while (G.gems.length && G.gems[0].x < cullX) G.gems.shift();
+
+    // 移动星尘背景
+    for (var si = 0; si < G.stars.length; si++) {
+      var st = G.stars[si];
+      st.x -= dx * st.sp;
+      if (st.x < -10) {
+        st.x = view.worldW + 20 + Math.random() * 80;
+        st.y = Math.random() * WORLD_H;
+      }
+    }
+
+    // 更新实时分数（每 14 逻辑单位 1 分 + 晶块/光门奖励）
+    var distScore = Math.floor(G.dist / 14);
+    G.score = distScore + G.bonusScore;
+    if (G.score > bestScore) {
+      bestScore = G.score;
+      saveBest(bestScore);
+    }
+
+    // 1. 隧道上下墙碰撞与擦壁奖励
+    var bounds = getTunnelBoundsAt(G.px);
+    if (G.py - PLAYER_R <= bounds.top || G.py + PLAYER_R >= bounds.bot) {
+      triggerGameOver('💥 撞击隧道障壁');
+      return;
+    }
+    var wallClearance = Math.min((G.py - PLAYER_R) - bounds.top, bounds.bot - (G.py + PLAYER_R));
+    if (wallClearance < 11 && G.nearMissCooldown <= 0) {
+      G.nearMissCooldown = 0.65;
+      G.bonusScore += 5;
+      spawnParticles(G.px, G.py, '#7dd3fc', 5, 70);
+      addPopup(G.px + 12, G.py - 16, '擦壁 +5', '#7dd3fc');
+    }
+
+    // 2. 棱柱/移动阻块碰撞（按旋转菱形距离）
+    for (var hi = 0; hi < G.hazards.length; hi++) {
+      var h = G.hazards[hi];
+      if (h.moving) {
+        h.y = h.baseY + Math.sin(G.time * h.freq + h.phase) * h.amp;
+      }
+      var md = Math.abs(G.px - h.x) + Math.abs(G.py - h.y);
+      if (md < h.r + PLAYER_R * 0.95) {
+        triggerGameOver('⚡ 触碰能量棱柱');
+        return;
+      }
+    }
+
+    // 3. 脉冲光门碰撞与穿门奖励
+    for (var gi = 0; gi < G.gates.length; gi++) {
+      var gt = G.gates[gi];
+      if (Math.abs(G.px - gt.x) < gt.w * 0.5 + PLAYER_R * 0.85) {
+        if (G.py - PLAYER_R < gt.winTop || G.py + PLAYER_R > gt.winBot) {
+          triggerGameOver('🚧 撞击脉冲光门');
+          return;
+        }
+      }
+      if (!gt.passed && G.px > gt.x + gt.w * 0.5) {
+        gt.passed = true;
+        G.bonusScore += 30;
+        sfxGate();
+        spawnParticles(gt.x, G.py, '#34d399', 10, 110);
+        addPopup(G.px + 10, G.py - 18, '穿门 +30', '#34d399');
+      }
+    }
+
+    // 4. 收集能量晶块
+    for (var ci = 0; ci < G.gems.length; ci++) {
+      var gm = G.gems[ci];
+      if (gm.taken) continue;
+      var gdx = G.px - gm.x;
+      var gdy = G.py - gm.y;
+      var hitR = gm.r + PLAYER_R + 7;
+      if (gdx * gdx + gdy * gdy <= hitR * hitR) {
+        gm.taken = true;
+        G.gemsCollected++;
+        G.combo = Math.min(5, G.combo + 1);
+        G.comboTimer = COMBO_WINDOW;
+        var pts = 15 * G.combo;
+        G.bonusScore += pts;
+        G.score = Math.floor(G.dist / 14) + G.bonusScore;
+        sfxGem(G.combo - 1);
+        spawnParticles(gm.x, gm.y, '#fbbf24', 12, 130);
+        addPopup(gm.x, gm.y - 14, '+' + pts + (G.combo > 1 ? ' ×' + G.combo : ''), '#fbbf24');
+      }
+    }
+
+    syncHUD();
+  }
+
+  /* ==================== 渲染 ==================== */
+  function render() {
+    var dpr = view.dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var pal = PALETTES[(G.sector - 1) % PALETTES.length];
+    var bgGrad = ctx.createLinearGradient(0, 0, 0, view.h);
+    bgGrad.addColorStop(0, pal.bg1);
+    bgGrad.addColorStop(1, pal.bg2);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, view.w, view.h);
+
+    ctx.save();
+    var sx = 0, sy = 0;
+    if (G.shake > 0.2) {
+      sx = (Math.random() * 2 - 1) * G.shake;
+      sy = (Math.random() * 2 - 1) * G.shake;
+    }
+    ctx.translate(sx, view.offY + sy);
+    ctx.scale(view.scale, view.scale);
+
+    // 背景星尘与柔和科技网格
+    for (var si = 0; si < G.stars.length; si++) {
+      var st = G.stars[si];
+      ctx.fillStyle = 'rgba(203,213,225,' + st.a.toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(148,163,184,0.06)';
+    ctx.lineWidth = 1;
+    var gridStep = 55;
+    var gxStart = -(G.camX % gridStep);
+    ctx.beginPath();
+    for (var gx = gxStart; gx < view.worldW + gridStep; gx += gridStep) {
+      ctx.moveTo(gx, -40);
+      ctx.lineTo(gx, WORLD_H + 40);
+    }
+    for (var gy = 0; gy <= WORLD_H; gy += gridStep) {
+      ctx.moveTo(0, gy);
+      ctx.lineTo(view.worldW, gy);
+    }
+    ctx.stroke();
+
+    // 绘制隧道上下实体障壁
+    var nodes = G.nodes;
+    if (nodes.length >= 2) {
+      var padTop = -Math.max(80, view.offY / view.scale + 40);
+      var padBot = WORLD_H + Math.max(80, view.offY / view.scale + 40);
+
+      // 上障壁
+      ctx.fillStyle = pal.wall;
+      ctx.beginPath();
+      ctx.moveTo(nodes[0].x - G.camX, padTop);
+      for (var i = 0; i < nodes.length; i++) {
+        ctx.lineTo(nodes[i].x - G.camX, nodes[i].top);
+      }
+      ctx.lineTo(nodes[nodes.length - 1].x - G.camX, padTop);
+      ctx.closePath();
+      ctx.fill();
+
+      // 下障壁
+      ctx.beginPath();
+      ctx.moveTo(nodes[0].x - G.camX, padBot);
+      for (var j = 0; j < nodes.length; j++) {
+        ctx.lineTo(nodes[j].x - G.camX, nodes[j].bot);
+      }
+      ctx.lineTo(nodes[nodes.length - 1].x - G.camX, padBot);
+      ctx.closePath();
+      ctx.fill();
+
+      // 障壁发光边缘线
+      ctx.strokeStyle = pal.wallEdge;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = pal.line;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      for (var t = 0; t < nodes.length; t++) {
+        var nx = nodes[t].x - G.camX;
+        if (t === 0) ctx.moveTo(nx, nodes[t].top);
+        else ctx.lineTo(nx, nodes[t].top);
+      }
+      ctx.stroke();
+
+      ctx.beginPath();
+      for (var b = 0; b < nodes.length; b++) {
+        var bx = nodes[b].x - G.camX;
+        if (b === 0) ctx.moveTo(bx, nodes[b].bot);
+        else ctx.lineTo(bx, nodes[b].bot);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    // 绘制脉冲光门
+    for (var gi = 0; gi < G.gates.length; gi++) {
+      var gt = G.gates[gi];
+      var gxPos = gt.x - G.camX;
+      if (gxPos < -30 || gxPos > view.worldW + 30) continue;
+      // 上下实心门柱
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillRect(gxPos - gt.w * 0.5, gt.top, gt.w, Math.max(0, gt.winTop - gt.top));
+      ctx.fillRect(gxPos - gt.w * 0.5, gt.winBot, gt.w, Math.max(0, gt.bot - gt.winBot));
+      // 中央可穿过光幕
+      ctx.strokeStyle = gt.passed ? 'rgba(52,211,153,.35)' : 'rgba(52,211,153,.75)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(gxPos, gt.winTop);
+      ctx.lineTo(gxPos, gt.winBot);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 绘制棱柱障碍
+    for (var hi = 0; hi < G.hazards.length; hi++) {
+      var h = G.hazards[hi];
+      var hx = h.x - G.camX;
+      if (hx < -40 || hx > view.worldW + 40) continue;
+      if (h.moving) {
+        ctx.strokeStyle = 'rgba(251,113,133,.28)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(hx, h.baseY - h.amp);
+        ctx.lineTo(hx, h.baseY + h.amp);
+        ctx.stroke();
+      }
+      ctx.save();
+      ctx.translate(hx, h.y);
+      ctx.fillStyle = h.moving ? '#fb7185' : '#f97316';
+      ctx.strokeStyle = '#fff1f2';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -h.r);
+      ctx.lineTo(h.r, 0);
+      ctx.lineTo(0, h.r);
+      ctx.lineTo(-h.r, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 绘制能量晶块
+    for (var ci = 0; ci < G.gems.length; ci++) {
+      var gm = G.gems[ci];
+      if (gm.taken) continue;
+      var cx = gm.x - G.camX;
+      if (cx < -24 || cx > view.worldW + 24) continue;
+      var pulse = 1 + Math.sin(G.time * 6 + gm.phase) * 0.14;
+      var r = gm.r * pulse;
+      ctx.save();
+      ctx.translate(cx, gm.y);
+      ctx.fillStyle = '#fbbf24';
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.78, 0);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r * 0.78, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 绘制折线光尾轨迹
+    if (G.trail.length >= 2) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = pal.glow;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      for (var ti = 0; ti < G.trail.length; ti++) {
+        var tx = G.trail[ti].x - G.camX;
+        var ty = G.trail[ti].y;
+        if (ti === 0) ctx.moveTo(tx, ty);
+        else ctx.lineTo(tx, ty);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      for (var tj = 0; tj < G.trail.length; tj++) {
+        var tx2 = G.trail[tj].x - G.camX;
+        var ty2 = G.trail[tj].y;
+        if (tj === 0) ctx.moveTo(tx2, ty2);
+        else ctx.lineTo(tx2, ty2);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 绘制玩家光梭（未撞毁时）
+    if (state !== 'over') {
+      var px = G.px - G.camX;
+      var py = G.py;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(G.angle);
+      ctx.shadowColor = pal.line;
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = pal.line;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(-10, -9);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-10, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 绘制粒子
+    for (var pi = 0; pi < G.particles.length; pi++) {
+      var p = G.particles[pi];
+      var alpha = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x - G.camX, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 绘制飘字
+    ctx.font = '700 14px -apple-system,BlinkMacSystemFont,"Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center';
+    for (var fi = 0; fi < G.popups.length; fi++) {
+      var f = G.popups[fi];
+      ctx.globalAlpha = Math.max(0, f.life / f.maxLife);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x - G.camX, f.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  /* ==================== 主循环 ==================== */
+  var lastTs = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+    lastTs = now;
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  /* ==================== 事件绑定 ==================== */
+  function holdDown(isKey) {
+    if (state === 'ready') {
+      startGame();
+    } else if (state === 'over') {
+      return;
+    }
+    if (state !== 'playing') return;
+    var now = performance.now();
+    if (isKey) {
+      if (!input.keyHold) input.keyDownAt = now;
+      input.keyHold = true;
+    } else {
+      if (!input.ptrHold) input.ptrDownAt = now;
+      input.ptrHold = true;
+    }
+    // 给短点按保留 0.13s 上升脉冲；长按松手立即取消脉冲保证零迟滞
+    input.tapTimer = 0.13;
+    updatePedalVisual();
+  }
+
+  function holdUp(isKey) {
+    var now = performance.now();
+    if (isKey) {
+      if (now - input.keyDownAt >= 90) input.tapTimer = 0;
+      input.keyHold = false;
+    } else {
+      if (now - input.ptrDownAt >= 90) input.tapTimer = 0;
+      input.ptrHold = false;
+    }
+    updatePedalVisual();
+  }
+
+  window.addEventListener('keydown', function (e) {
+    var code = e.code;
+    if (code === 'Space' || code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight') {
+      e.preventDefault();
+    }
+    if (code === 'KeyP' || code === 'Escape') {
+      togglePause(false);
+      return;
+    }
+    if (code === 'KeyR') {
+      startGame();
+      return;
+    }
+    if (code === 'KeyM') {
+      muted = !muted;
+      btnMute.textContent = muted ? '🔇' : '🔊';
+      return;
+    }
+    if (code === 'ArrowDown' || code === 'KeyS') {
+      input.keyHold = false;
+      input.tapTimer = 0;
+      updatePedalVisual();
+      return;
+    }
+    if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+      if (state === 'over') {
+        startGame();
+        return;
+      }
+      holdDown(true);
+    }
+  });
+
+  window.addEventListener('keyup', function (e) {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      holdUp(true);
+    }
+  });
+
+  function bindHoldElement(el) {
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      holdDown(false);
+    });
+    el.addEventListener('pointerup', function () { holdUp(false); });
+    el.addEventListener('pointercancel', function () { holdUp(false); });
+    el.addEventListener('lostpointercapture', function () { holdUp(false); });
+  }
+  bindHoldElement(cv);
+  bindHoldElement(btnThrust);
+
+  btnStart.addEventListener('click', startGame);
+  btnResume.addEventListener('click', function () { togglePause(false); });
+  btnPauseRestart.addEventListener('click', startGame);
+  btnRetry.addEventListener('click', startGame);
+  btnPause.addEventListener('click', function () { togglePause(false); });
+  btnRestart.addEventListener('click', startGame);
+  btnMute.addEventListener('click', function () {
+    muted = !muted;
+    btnMute.textContent = muted ? '🔇' : '🔊';
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && state === 'playing') togglePause(true);
+  });
+  window.addEventListener('blur', function () {
+    if (state === 'playing') togglePause(true);
+  });
+  window.addEventListener('resize', resize);
+
+  resize();
+  resetGame();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
