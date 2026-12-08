@@ -1,0 +1,4320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<!--
+  铺路守城（path-defender）v1.0.0 · 站内单文件版
+  代码与样式：MIT（自研，作者 3shisan3 / GameLobby）
+  画面与音效：Canvas 2D 程序化绘制 + Web Audio API 合成音效（自研，MIT）
+  无任何第三方外部素材、字体与网络请求。
+-->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#080f1d">
+  <title>铺路守城 — 拖拽地块绕路防塔</title>
+  <style>
+:root {
+  color-scheme: dark;
+  --bg: #080f1d;
+  --panel: #111c30;
+  --panel-2: #182741;
+  --border: #263a5c;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --best: #c084fc;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: radial-gradient(circle at top, #13213a 0%, var(--bg) 75%);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.app {
+  width: 100%;
+  max-width: 520px;
+  height: 100dvh;
+  margin: 0 auto;
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+  padding-right: max(8px, env(safe-area-inset-right, 0px));
+  padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(8px, env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+/* Top HUD */
+.hud {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 7px 8px;
+  flex-shrink: 0;
+}
+
+.hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.title-group h1 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.title-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.phase-tag {
+  font-size: 11px;
+  color: var(--accent);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.15;
+}
+
+.version-tag {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.15;
+}
+
+.version-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.btn-small {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-icon {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+  font-size: 16px;
+}
+
+.btn-small.is-active {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.2);
+  color: #e0f2fe;
+}
+
+.btn-small.is-muted {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: var(--muted);
+}
+
+.btn-small:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn-small:not(:disabled):active {
+  filter: brightness(1.18);
+  border-color: var(--accent);
+}
+
+.hud-stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.stat {
+  background: rgba(8, 15, 29, 0.55);
+  border: 1px solid rgba(38, 58, 92, 0.7);
+  border-radius: 8px;
+  padding: 4px 2px;
+  text-align: center;
+  min-width: 0;
+}
+
+.stat-label {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.1;
+}
+
+.stat-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-hp .stat-value {
+  color: var(--danger);
+}
+
+.stat-gold .stat-value {
+  color: var(--warn);
+}
+
+.stat-path .stat-value {
+  color: var(--accent);
+}
+
+.stat-best .stat-value {
+  color: var(--best);
+}
+
+/* Status banner */
+.toast {
+  background: rgba(17, 28, 48, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 10px;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #cbd5e1;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.toast[data-tone="good"] {
+  border-color: rgba(74, 222, 128, 0.45);
+  color: #bbf7d0;
+}
+
+.toast[data-tone="warn"] {
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #fef08a;
+}
+
+.toast[data-tone="danger"] {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+}
+
+/* Board container */
+.board-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 15, 29, 0.45);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+#board {
+  display: block;
+  touch-action: none;
+  border-radius: 6px;
+  cursor: crosshair;
+}
+
+/* Overlays */
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 15, 29, 0.84);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 10;
+  overflow-y: auto;
+  animation: overlayFadeIn 0.18s ease-out;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.overlay-card {
+  width: 100%;
+  max-width: 320px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 15px;
+  text-align: center;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.52);
+  margin: auto;
+  animation: cardPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.overlay-card-wide {
+  max-width: 344px;
+}
+
+.overlay-start,
+.overlay-start .overlay-card {
+  animation: none;
+}
+
+.overlay-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.overlay-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent);
+}
+
+.overlay-badge-row .overlay-badge {
+  margin-bottom: 0;
+}
+
+.record-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.2);
+  color: var(--warn);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.overlay[data-outcome="level_won"] .overlay-badge,
+.overlay[data-outcome="campaign_won"] .overlay-badge {
+  background: rgba(74, 222, 128, 0.16);
+  color: var(--good);
+}
+
+.overlay[data-outcome="lost"] .overlay-badge {
+  background: rgba(248, 113, 113, 0.18);
+  color: var(--danger);
+}
+
+.overlay-card h2 {
+  font-size: 20px;
+  margin-bottom: 5px;
+}
+
+.overlay-card p {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.42;
+  margin-bottom: 10px;
+}
+
+.overlay-desc {
+  margin-bottom: 8px;
+}
+
+/* 3-step micro onboarding guide on title card */
+.guide-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 9px;
+  flex-wrap: nowrap;
+}
+
+.guide-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 11px;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.guide-pill strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #082f49;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.guide-arrow {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.start-meta {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 6px 10px;
+  margin-bottom: 9px;
+  border-radius: 10px;
+  background: rgba(8, 15, 29, 0.6);
+  border: 1px solid rgba(38, 58, 92, 0.8);
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.start-meta strong {
+  color: var(--text);
+  margin-left: 3px;
+}
+
+/* Level selector */
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.level-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: rgba(8, 15, 29, 0.65);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  min-width: 44px;
+  min-height: 46px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+
+.level-btn:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.level-btn.is-selected {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.level-btn.is-locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.level-btn-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.level-btn-sub {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.level-status-tag {
+  font-size: 10px;
+  color: var(--good);
+}
+
+.level-btn.is-locked .level-status-tag {
+  color: var(--muted);
+}
+
+.level-hint {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  margin-bottom: 10px;
+}
+
+/* Result metrics */
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.result-item {
+  background: rgba(8, 15, 29, 0.6);
+  border: 1px solid rgba(38, 58, 92, 0.75);
+  border-radius: 9px;
+  padding: 6px 8px;
+}
+
+.result-label {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.result-item strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.overlay-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* Bottom control tray */
+.tray {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.tile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 44px;
+  min-height: 58px;
+  padding: 7px 6px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  cursor: grab;
+  touch-action: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.18s ease, transform 0.1s ease;
+}
+
+.tile-card.is-selected {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.tile-card.is-dragging {
+  opacity: 0.68;
+  cursor: grabbing;
+  transform: scale(0.97);
+}
+
+.tile-card.is-disabled {
+  opacity: 0.45;
+}
+
+.tile-card.is-guide-pulse {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.25), 0 0 16px rgba(251, 191, 36, 0.35);
+  animation: guidePulse 1.5s ease-in-out infinite;
+}
+
+.tile-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.tile-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.swatch-wall {
+  background: #64748b;
+  border: 1px solid #cbd5e1;
+}
+
+.swatch-tower {
+  background: #0ea5e9;
+  border: 1px solid #e0f2fe;
+  border-radius: 999px;
+}
+
+.tile-sub {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.btn-primary {
+  min-width: 44px;
+  min-height: 58px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, box-shadow 0.2s ease, opacity 0.15s ease;
+}
+
+.btn-primary.is-guide-pulse:not(:disabled) {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35), 0 0 18px rgba(56, 189, 248, 0.5);
+  animation: guidePulseCta 1.4s ease-in-out infinite;
+}
+
+.btn-primary:disabled {
+  background: #1e293b;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  cursor: default;
+}
+
+.btn-primary:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.btn-secondary {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease;
+}
+
+.btn-ghost {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(38, 58, 92, 0.7);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease;
+}
+
+.btn-secondary:active,
+.btn-ghost:active {
+  transform: scale(0.97);
+}
+
+.btn-overlay {
+  width: 100%;
+  min-height: 46px;
+}
+
+/* Floating drag ghost */
+.drag-ghost {
+  position: fixed;
+  transform: translate(-50%, -125%);
+  pointer-events: none;
+  z-index: 30;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.94);
+  border: 2px solid var(--accent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+}
+
+.drag-ghost::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border-width: 6px 5px 0 5px;
+  border-style: solid;
+  border-color: var(--accent) transparent transparent transparent;
+}
+
+.drag-ghost[data-state="valid"] {
+  border-color: var(--good);
+  color: #dcfce7;
+}
+
+.drag-ghost[data-state="valid"]::after {
+  border-top-color: var(--good);
+}
+
+.drag-ghost[data-state="invalid"] {
+  border-color: var(--danger);
+  color: #fee2e2;
+}
+
+.drag-ghost[data-state="invalid"]::after {
+  border-top-color: var(--danger);
+}
+
+.drag-ghost[hidden] {
+  display: none;
+}
+
+/* Compact title stack on mobile widths so 44px action buttons never overflow */
+@media (max-width: 440px) {
+  .title-group {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .phase-tag,
+  .version-tag {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+}
+
+/* Very narrow phones (e.g. 320-360px wide) */
+@media (max-width: 360px) {
+  .title-group h1 {
+    font-size: 13.5px;
+  }
+
+  .phase-tag {
+    display: none;
+  }
+
+  .tile-sub {
+    font-size: 10px;
+  }
+}
+
+/* Mobile landscape layout (e.g. 844x390, 667x375, 915x412) */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+  .app {
+    max-width: 960px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 344px);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 10px;
+    row-gap: 7px;
+    padding-top: max(6px, env(safe-area-inset-top, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+  }
+
+  .board-stage {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .hud {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  .hud .title-group {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .hud .phase-tag,
+  .hud .version-tag {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .hud-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .toast {
+    grid-column: 2;
+    grid-row: 2;
+    white-space: normal;
+    line-height: 1.3;
+    min-height: 36px;
+    padding: 5px 8px;
+  }
+
+  .tray {
+    grid-column: 2;
+    grid-row: 3;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr auto;
+    align-content: end;
+    gap: 6px;
+  }
+
+  .tile-card {
+    min-height: 56px;
+    padding: 6px 5px;
+  }
+
+  #btnWave {
+    grid-column: 1 / -1;
+    min-height: 48px;
+  }
+
+  /* Compact overlays for short landscape height (<=390px) */
+  .overlay {
+    padding: 6px;
+  }
+
+  .overlay-card {
+    max-width: 380px;
+    padding: 10px 12px;
+  }
+
+  .overlay-card-wide {
+    max-width: 410px;
+  }
+
+  .overlay-badge {
+    margin-bottom: 4px;
+    padding: 2px 8px;
+  }
+
+  .overlay-card h2 {
+    font-size: 17px;
+    margin-bottom: 3px;
+  }
+
+  .overlay-card p {
+    font-size: 11.5px;
+    margin-bottom: 6px;
+    line-height: 1.3;
+  }
+
+  .overlay-desc {
+    display: none;
+  }
+
+  .guide-steps {
+    margin-bottom: 6px;
+  }
+
+  .start-meta {
+    padding: 4px 8px;
+    margin-bottom: 6px;
+    font-size: 11px;
+  }
+
+  .level-grid {
+    gap: 5px;
+    margin-bottom: 5px;
+  }
+
+  .level-btn {
+    min-height: 44px;
+    padding: 5px 8px;
+  }
+
+  .level-hint {
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+
+  .result-grid {
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+
+  .result-item {
+    padding: 4px 6px;
+  }
+
+  .result-item strong {
+    font-size: 14px;
+  }
+
+  .overlay-actions {
+    gap: 5px;
+  }
+
+  .btn-overlay {
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+}
+
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cardPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes guidePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.22), 0 0 12px rgba(251, 191, 36, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.45), 0 0 20px rgba(251, 191, 36, 0.5);
+  }
+}
+
+@keyframes guidePulseCta {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28), 0 0 12px rgba(56, 189, 248, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.55), 0 0 22px rgba(56, 189, 248, 0.65);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .overlay-card,
+  .tile-card.is-guide-pulse,
+  .btn-primary.is-guide-pulse {
+    animation: none !important;
+  }
+
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* 站内浮标避让：左上 #gl-back-lobby / 右上 #gl-nav 占顶部约 44px 带 */
+.app {
+  padding-top: max(44px, calc(env(safe-area-inset-top, 0px) + 40px));
+}
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+  .app {
+    padding-top: max(40px, env(safe-area-inset-top, 0px));
+  }
+}
+/* 结算页「← 返回游戏大厅」与「再来一局」并排，文案不换行 */
+.overlay-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  width: 100%;
+}
+.overlay-btn-row .btn-overlay {
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+#btnBackLobby {
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="hud-top">
+        <div class="title-group">
+          <h1>铺路守城</h1>
+          <div class="title-tags">
+            <span id="levelBadge" class="phase-tag">第1关</span>
+            <span id="appVersion" class="version-tag" aria-label="版本号">v1.0.0</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="btnMute" class="btn-small btn-icon" type="button" title="切换静音 (M)" aria-label="切换静音" aria-pressed="false">🔊</button>
+          <button id="btnPause" class="btn-small" type="button" title="暂停/继续 (P)">暂停</button>
+          <button id="btnSpeed" class="btn-small" type="button" title="切换倍速">1×</button>
+          <button id="btnRestart" class="btn-small" type="button" title="重开本关 (R)">重开</button>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat">
+          <span class="stat-label">波次</span>
+          <span id="hudWave" class="stat-value">1/3</span>
+        </div>
+        <div class="stat stat-hp">
+          <span class="stat-label">血量</span>
+          <span id="hudHp" class="stat-value">5</span>
+        </div>
+        <div class="stat stat-gold">
+          <span class="stat-label">金币</span>
+          <span id="hudGold" class="stat-value">95</span>
+        </div>
+        <div class="stat stat-path">
+          <span class="stat-label">路线</span>
+          <span id="hudPathLen" class="stat-value">9格</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">分数</span>
+          <span id="score" class="stat-value">0</span>
+        </div>
+        <div class="stat stat-best">
+          <span class="stat-label">最高</span>
+          <span id="bestScore" class="stat-value">0</span>
+        </div>
+      </div>
+    </header>
+
+    <div id="toast" class="toast" data-tone="info" role="status" aria-live="polite">
+      拖拽下方地块到网格拉长敌人路线，点击「开始波次」迎战
+    </div>
+
+    <main id="boardStage" class="board-stage">
+      <canvas id="board" aria-label="铺路守城战场网格"></canvas>
+
+      <!-- Start Screen Overlay -->
+      <div id="startOverlay" class="overlay overlay-start">
+        <div class="overlay-card overlay-card-wide">
+          <div class="overlay-badge-row">
+            <span class="overlay-badge">策略塔防 · 4 关守城</span>
+            <span id="startVersion" class="version-pill">v1.0.0</span>
+          </div>
+          <h2>铺路守城</h2>
+          <p class="overlay-desc">拖拽绕路块把敌军路线绕长，再沿途部署哨戒塔拦截，守住城门！</p>
+
+          <div class="guide-steps" aria-label="三步上手">
+            <span class="guide-pill"><strong>1</strong> 铺块绕路</span>
+            <span class="guide-arrow" aria-hidden="true">→</span>
+            <span class="guide-pill"><strong>2</strong> 沿路布塔</span>
+            <span class="guide-arrow" aria-hidden="true">→</span>
+            <span class="guide-pill"><strong>3</strong> 开始迎战</span>
+          </div>
+
+          <div class="start-meta">
+            <span>最高分 <strong id="startBestScore">0</strong></span>
+            <span>通关进度 <strong id="startClearedCount">0/4</strong></span>
+          </div>
+
+          <div id="levelSelector" class="level-grid" role="group" aria-label="选择关卡"></div>
+          <p id="startLevelInfo" class="level-hint">第 1 关 · 边塞前哨（3 波）</p>
+
+          <button id="btnStartGame" class="btn-primary btn-overlay" type="button">开始第 1 关</button>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="pauseOverlay" class="overlay" hidden>
+        <div class="overlay-card">
+          <span class="overlay-badge">战斗暂停</span>
+          <h2>休整片刻</h2>
+          <p id="pauseSummary">第 1 关 · 边塞前哨</p>
+          <div class="overlay-actions">
+            <button id="btnResume" class="btn-primary btn-overlay" type="button">继续战斗</button>
+            <button id="btnPauseRestart" class="btn-secondary btn-overlay" type="button">重开本关</button>
+            <button id="btnPauseTitle" class="btn-ghost btn-overlay" type="button">返回主菜单</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Result Overlay -->
+      <div id="resultOverlay" class="overlay" hidden>
+        <div class="overlay-card">
+          <div class="overlay-badge-row">
+            <span id="resultBadge" class="overlay-badge">战斗结束</span>
+            <span id="resultNewBest" class="record-badge" hidden>新纪录！</span>
+          </div>
+          <h2 id="resultTitle">城门失守</h2>
+          <div class="result-grid">
+            <div class="result-item">
+              <span class="result-label">本局总分</span>
+              <strong id="resultScore">0</strong>
+            </div>
+            <div class="result-item">
+              <span class="result-label">历史最高</span>
+              <strong id="resultBest">0</strong>
+            </div>
+            <div class="result-item">
+              <span class="result-label">本关击杀</span>
+              <strong id="resultKills">0</strong>
+            </div>
+            <div class="result-item">
+              <span class="result-label">最长路线</span>
+              <strong id="resultPath">9格</strong>
+            </div>
+          </div>
+          <p id="resultSummary">得分 0</p>
+          <div class="overlay-actions">
+            <button id="btnNextLevel" class="btn-primary btn-overlay" type="button" hidden>进入下一关</button>
+            <div class="overlay-btn-row">
+              <button id="btnBackLobby" class="btn-secondary btn-overlay" type="button">← 返回游戏大厅</button>
+              <button id="btnOverlayRestart" class="btn-primary btn-overlay" type="button">再来一局</button>
+            </div>
+            <button id="btnResultTitle" class="btn-ghost btn-overlay" type="button">返回主菜单</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <section class="tray" aria-label="建造地块与波次控制">
+      <button id="toolWall" class="tile-card is-selected" type="button" data-tool="wall">
+        <span class="tile-title"><span class="tile-swatch swatch-wall"></span>绕路块</span>
+        <span class="tile-sub">10 金 · 拖拽拉长路</span>
+      </button>
+      <button id="toolTower" class="tile-card" type="button" data-tool="tower">
+        <span class="tile-title"><span class="tile-swatch swatch-tower"></span>哨戒塔</span>
+        <span class="tile-sub">25 金 · 自动拦截</span>
+      </button>
+      <button id="btnWave" class="btn-primary" type="button">开始第 1 波</button>
+    </section>
+  </div>
+
+  <div id="dragGhost" class="drag-ghost" hidden></div>
+  <script>
+(function () {
+'use strict';
+
+// ===== config.js =====
+const APP_VERSION = "1.0.0";
+
+const GRID_COLS = 7;
+const GRID_ROWS = 9;
+
+const DEFAULT_START_CELL = { col: 3, row: 0 };
+const DEFAULT_GOAL_CELL = { col: 3, row: 8 };
+
+const TILE_EMPTY = 0;
+const TILE_WALL = 1;
+const TILE_TOWER = 2;
+const TILE_ROCK = 3;
+
+const COSTS = {
+  wall: 10,
+  tower: 25,
+};
+
+const TOWER_SPEC = {
+  range: 2.45,        // in grid cells
+  damage: 22,
+  fireInterval: 0.62, // seconds
+  projectileSpeed: 12, // cells per second
+};
+
+const ENEMY_VISUALS = {
+  normal: {
+    name: "步兵",
+    color: "#f97316",
+    radiusScale: 0.24,
+    shape: "circle",
+  },
+  fast: {
+    name: "疾行",
+    color: "#facc15",
+    radiusScale: 0.21,
+    shape: "diamond",
+  },
+  tank: {
+    name: "重甲",
+    color: "#a855f7",
+    radiusScale: 0.29,
+    shape: "hex",
+  },
+  boss: {
+    name: "攻城首领",
+    color: "#f43f5e",
+    radiusScale: 0.34,
+    shape: "boss",
+  },
+};
+
+const COLORS = {
+  bg: "#0b1220",
+  cellA: "#132036",
+  cellB: "#162640",
+  cellBorder: "#233654",
+  start: "#ef4444",
+  startGlow: "rgba(239, 68, 68, 0.25)",
+  goal: "#22c55e",
+  goalGlow: "rgba(34, 197, 94, 0.25)",
+  wallFill: "#475569",
+  wallTop: "#64748b",
+  wallStroke: "#94a3b8",
+  rockFill: "#1e293b",
+  rockTop: "#334155",
+  rockStroke: "#475569",
+  towerBase: "#1e3a5f",
+  towerRing: "#38bdf8",
+  towerBarrel: "#e0f2fe",
+  pathLine: "rgba(56, 189, 248, 0.48)",
+  pathPreviewOk: "rgba(250, 204, 21, 0.88)",
+  validPreview: "rgba(34, 197, 94, 0.35)",
+  invalidPreview: "rgba(239, 68, 68, 0.45)",
+  rangeRing: "rgba(56, 189, 248, 0.22)",
+  rangeStroke: "rgba(56, 189, 248, 0.65)",
+  projectile: "#fde047",
+};
+
+// ===== levels.js =====
+const LEVELS = [
+  {
+    id: 1,
+    name: "边塞前哨",
+    subtitle: "开阔沙盘 · 学习绕路与布塔",
+    start: { col: 3, row: 0 },
+    goal: { col: 3, row: 8 },
+    initialGold: 95,
+    initialHp: 5,
+    rocks: [
+      { col: 1, row: 4 },
+      { col: 5, row: 4 },
+    ],
+    waves: [
+      {
+        id: 1,
+        label: "斥候先遣",
+        groups: [
+          { type: "normal", count: 5, hp: 44, speed: 1.5, interval: 0.85, goldReward: 10, scoreReward: 12 },
+        ],
+        clearGold: 28,
+        clearScore: 50,
+      },
+      {
+        id: 2,
+        label: "轻骑突袭",
+        groups: [
+          { type: "normal", count: 5, hp: 60, speed: 1.62, interval: 0.78, goldReward: 11, scoreReward: 15 },
+          { type: "fast", count: 3, hp: 36, speed: 2.18, interval: 0.56, goldReward: 12, scoreReward: 18 },
+        ],
+        clearGold: 32,
+        clearScore: 80,
+      },
+      {
+        id: 3,
+        label: "重甲压境",
+        groups: [
+          { type: "normal", count: 5, hp: 76, speed: 1.68, interval: 0.72, goldReward: 12, scoreReward: 18 },
+          { type: "fast", count: 3, hp: 46, speed: 2.25, interval: 0.52, goldReward: 14, scoreReward: 22 },
+          { type: "tank", count: 1, hp: 175, speed: 1.12, interval: 1.0, goldReward: 26, scoreReward: 45 },
+        ],
+        clearGold: 45,
+        clearScore: 130,
+      },
+    ],
+  },
+  {
+    id: 2,
+    name: "断崖隘口",
+    subtitle: "中路巨岩 · 巧用折返拉长路线",
+    start: { col: 1, row: 0 },
+    goal: { col: 5, row: 8 },
+    initialGold: 105,
+    initialHp: 5,
+    rocks: [
+      { col: 3, row: 2 },
+      { col: 3, row: 3 },
+      { col: 2, row: 5 },
+      { col: 4, row: 5 },
+    ],
+    waves: [
+      {
+        id: 1,
+        label: "前锋试探",
+        groups: [
+          { type: "normal", count: 6, hp: 56, speed: 1.6, interval: 0.78, goldReward: 10, scoreReward: 15 },
+        ],
+        clearGold: 28,
+        clearScore: 60,
+      },
+      {
+        id: 2,
+        label: "疾风穿插",
+        groups: [
+          { type: "fast", count: 6, hp: 44, speed: 2.28, interval: 0.55, goldReward: 12, scoreReward: 20 },
+          { type: "normal", count: 4, hp: 74, speed: 1.68, interval: 0.7, goldReward: 12, scoreReward: 18 },
+        ],
+        clearGold: 34,
+        clearScore: 95,
+      },
+      {
+        id: 3,
+        label: "铁甲推进",
+        groups: [
+          { type: "tank", count: 2, hp: 195, speed: 1.12, interval: 1.25, goldReward: 24, scoreReward: 45 },
+          { type: "normal", count: 6, hp: 82, speed: 1.72, interval: 0.68, goldReward: 12, scoreReward: 20 },
+        ],
+        clearGold: 38,
+        clearScore: 120,
+      },
+      {
+        id: 4,
+        label: "合围总攻",
+        groups: [
+          { type: "fast", count: 5, hp: 54, speed: 2.35, interval: 0.48, goldReward: 13, scoreReward: 22 },
+          { type: "tank", count: 2, hp: 230, speed: 1.15, interval: 1.15, goldReward: 28, scoreReward: 55 },
+          { type: "normal", count: 5, hp: 96, speed: 1.76, interval: 0.62, goldReward: 14, scoreReward: 24 },
+        ],
+        clearGold: 50,
+        clearScore: 160,
+      },
+    ],
+  },
+  {
+    id: 3,
+    name: "迷雾峡谷",
+    subtitle: "错落岩壁 · 构筑交叉火力网",
+    start: { col: 5, row: 0 },
+    goal: { col: 1, row: 8 },
+    initialGold: 115,
+    initialHp: 5,
+    rocks: [
+      { col: 1, row: 2 },
+      { col: 2, row: 2 },
+      { col: 4, row: 4 },
+      { col: 5, row: 4 },
+      { col: 2, row: 6 },
+    ],
+    waves: [
+      {
+        id: 1,
+        label: "峡谷先锋",
+        groups: [
+          { type: "normal", count: 7, hp: 68, speed: 1.65, interval: 0.72, goldReward: 11, scoreReward: 16 },
+          { type: "fast", count: 3, hp: 46, speed: 2.3, interval: 0.52, goldReward: 12, scoreReward: 20 },
+        ],
+        clearGold: 30,
+        clearScore: 75,
+      },
+      {
+        id: 2,
+        label: "双甲护航",
+        groups: [
+          { type: "tank", count: 2, hp: 225, speed: 1.14, interval: 1.2, goldReward: 26, scoreReward: 50 },
+          { type: "fast", count: 6, hp: 52, speed: 2.35, interval: 0.48, goldReward: 13, scoreReward: 22 },
+        ],
+        clearGold: 36,
+        clearScore: 110,
+      },
+      {
+        id: 3,
+        label: "疾行狂潮",
+        groups: [
+          { type: "fast", count: 9, hp: 60, speed: 2.42, interval: 0.44, goldReward: 13, scoreReward: 24 },
+          { type: "normal", count: 6, hp: 100, speed: 1.78, interval: 0.6, goldReward: 14, scoreReward: 24 },
+        ],
+        clearGold: 42,
+        clearScore: 145,
+      },
+      {
+        id: 4,
+        label: "重装破阵",
+        groups: [
+          { type: "tank", count: 3, hp: 270, speed: 1.16, interval: 1.1, goldReward: 30, scoreReward: 65 },
+          { type: "normal", count: 6, hp: 115, speed: 1.82, interval: 0.56, goldReward: 15, scoreReward: 26 },
+          { type: "fast", count: 5, hp: 64, speed: 2.45, interval: 0.44, goldReward: 15, scoreReward: 26 },
+        ],
+        clearGold: 55,
+        clearScore: 200,
+      },
+    ],
+  },
+  {
+    id: 4,
+    name: "终焉王城",
+    subtitle: "五波死守 · 击退攻城首领",
+    start: { col: 3, row: 0 },
+    goal: { col: 3, row: 8 },
+    initialGold: 125,
+    initialHp: 5,
+    rocks: [
+      { col: 2, row: 2 },
+      { col: 4, row: 2 },
+      { col: 3, row: 4 },
+      { col: 1, row: 6 },
+      { col: 5, row: 6 },
+    ],
+    waves: [
+      {
+        id: 1,
+        label: "王城警戒",
+        groups: [
+          { type: "normal", count: 8, hp: 78, speed: 1.7, interval: 0.68, goldReward: 11, scoreReward: 18 },
+          { type: "fast", count: 4, hp: 52, speed: 2.35, interval: 0.5, goldReward: 12, scoreReward: 22 },
+        ],
+        clearGold: 32,
+        clearScore: 90,
+      },
+      {
+        id: 2,
+        label: "破城重骑",
+        groups: [
+          { type: "tank", count: 3, hp: 250, speed: 1.16, interval: 1.15, goldReward: 28, scoreReward: 55 },
+          { type: "normal", count: 6, hp: 102, speed: 1.78, interval: 0.6, goldReward: 14, scoreReward: 24 },
+        ],
+        clearGold: 38,
+        clearScore: 130,
+      },
+      {
+        id: 3,
+        label: "闪袭兵团",
+        groups: [
+          { type: "fast", count: 11, hp: 66, speed: 2.46, interval: 0.4, goldReward: 14, scoreReward: 25 },
+          { type: "tank", count: 2, hp: 280, speed: 1.18, interval: 1.05, goldReward: 30, scoreReward: 65 },
+        ],
+        clearGold: 44,
+        clearScore: 170,
+      },
+      {
+        id: 4,
+        label: "铁壁连营",
+        groups: [
+          { type: "tank", count: 4, hp: 310, speed: 1.18, interval: 1.0, goldReward: 32, scoreReward: 70 },
+          { type: "fast", count: 7, hp: 74, speed: 2.5, interval: 0.42, goldReward: 15, scoreReward: 28 },
+        ],
+        clearGold: 52,
+        clearScore: 210,
+      },
+      {
+        id: 5,
+        label: "首领决战",
+        groups: [
+          { type: "fast", count: 6, hp: 78, speed: 2.5, interval: 0.42, goldReward: 15, scoreReward: 28 },
+          { type: "boss", count: 1, hp: 760, speed: 0.96, interval: 1.2, goldReward: 80, scoreReward: 220 },
+          { type: "tank", count: 2, hp: 320, speed: 1.18, interval: 0.95, goldReward: 34, scoreReward: 75 },
+          { type: "fast", count: 6, hp: 82, speed: 2.55, interval: 0.4, goldReward: 16, scoreReward: 30 },
+        ],
+        clearGold: 80,
+        clearScore: 320,
+      },
+    ],
+  },
+];
+
+function getLevelByIndex(index) {
+  const safe = Math.max(0, Math.min(LEVELS.length - 1, index));
+  return LEVELS[safe];
+}
+
+function flattenWaveQueue(wave) {
+  const queue = [];
+  if (!wave || !Array.isArray(wave.groups)) return queue;
+  for (const g of wave.groups) {
+    for (let i = 0; i < g.count; i++) {
+      queue.push({
+        type: g.type || "normal",
+        hp: g.hp,
+        speed: g.speed,
+        interval: g.interval,
+        goldReward: g.goldReward,
+        scoreReward: g.scoreReward,
+      });
+    }
+  }
+  return queue;
+}
+
+// ===== storage.js =====
+const STORAGE_KEY = "pd_path_defender_state_v1";
+
+function createDefaultState() {
+  return {
+    bestScore: 0,
+    maxUnlockedLevel: 1,
+    clearedLevels: [],
+    muted: false,
+    tutorialDone: false,
+  };
+}
+
+class ProgressStorage {
+  constructor(totalLevels = 4) {
+    this.totalLevels = Math.max(1, totalLevels);
+    this.state = this.load();
+  }
+
+  load() {
+    const fallback = createDefaultState();
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return fallback;
+
+      const bestScore = Number.isFinite(parsed.bestScore) && parsed.bestScore >= 0
+        ? Math.floor(parsed.bestScore)
+        : 0;
+      const maxUnlockedLevel = Number.isFinite(parsed.maxUnlockedLevel)
+        ? Math.max(1, Math.min(this.totalLevels, Math.floor(parsed.maxUnlockedLevel)))
+        : 1;
+      const clearedLevels = Array.isArray(parsed.clearedLevels)
+        ? Array.from(
+            new Set(
+              parsed.clearedLevels
+                .map((n) => Math.floor(Number(n)))
+                .filter((n) => Number.isFinite(n) && n >= 1 && n <= this.totalLevels)
+            )
+          ).sort((a, b) => a - b)
+        : [];
+      const muted = Boolean(parsed.muted);
+      const tutorialDone = Boolean(parsed.tutorialDone) || clearedLevels.length > 0;
+
+      return { bestScore, maxUnlockedLevel, clearedLevels, muted, tutorialDone };
+    } catch {
+      return fallback;
+    }
+  }
+
+  save() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+      if (typeof this.state.bestScore === "number") {
+        window.localStorage.setItem("gl_path-defender_best", String(this.state.bestScore));
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  getBestScore() {
+    return this.state.bestScore;
+  }
+
+  getMaxUnlockedLevel() {
+    return this.state.maxUnlockedLevel;
+  }
+
+  getClearedLevels() {
+    return this.state.clearedLevels;
+  }
+
+  isLevelUnlocked(levelId) {
+    return levelId >= 1 && levelId <= this.state.maxUnlockedLevel;
+  }
+
+  isLevelCleared(levelId) {
+    return this.state.clearedLevels.includes(levelId);
+  }
+
+  isMuted() {
+    return this.state.muted;
+  }
+
+  setMuted(muted) {
+    const next = Boolean(muted);
+    if (this.state.muted !== next) {
+      this.state.muted = next;
+      this.save();
+    }
+    return this.state.muted;
+  }
+
+  isTutorialDone() {
+    return Boolean(this.state.tutorialDone);
+  }
+
+  markTutorialDone() {
+    if (!this.state.tutorialDone) {
+      this.state.tutorialDone = true;
+      this.save();
+    }
+  }
+
+  recordScore(score) {
+    const clean = Math.max(0, Math.floor(Number(score) || 0));
+    if (clean > this.state.bestScore) {
+      this.state.bestScore = clean;
+      this.save();
+      return true;
+    }
+    return false;
+  }
+
+  recordLevelClear(levelId) {
+    const cleanId = Math.floor(Number(levelId) || 1);
+    let changed = false;
+
+    if (cleanId >= 1 && cleanId <= this.totalLevels && !this.state.clearedLevels.includes(cleanId)) {
+      this.state.clearedLevels.push(cleanId);
+      this.state.clearedLevels.sort((a, b) => a - b);
+      changed = true;
+    }
+
+    const nextUnlock = Math.min(this.totalLevels, cleanId + 1);
+    if (nextUnlock > this.state.maxUnlockedLevel) {
+      this.state.maxUnlockedLevel = nextUnlock;
+      changed = true;
+    }
+
+    if (!this.state.tutorialDone) {
+      this.state.tutorialDone = true;
+      changed = true;
+    }
+
+    if (changed) {
+      this.save();
+    }
+    return changed;
+  }
+}
+
+// ===== audio.js =====
+/**
+ * Zero-dependency Web Audio API synthesizer for Path Defender.
+ * Safely degrades to silent no-op if audio is unavailable or muted.
+ */
+class SoundManager {
+  constructor(initialMuted = false) {
+    this.muted = Boolean(initialMuted);
+    this.ctx = null;
+    this.lastPlayed = Object.create(null);
+  }
+
+  ensureContext() {
+    if (this.muted) return null;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      try {
+        this.ctx.resume().catch(() => {});
+      } catch {
+        // Ignore autoplay policy rejections before gesture
+      }
+    }
+    return this.ctx;
+  }
+
+  unlock() {
+    if (this.muted) return;
+    this.ensureContext();
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    return this.muted;
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    if (!this.muted) {
+      this.ensureContext();
+      this.play("uiClick");
+    }
+    return this.muted;
+  }
+
+  canPlay(name, minGapMs = 0) {
+    if (this.muted) return false;
+    if (minGapMs <= 0) return true;
+    const now = performance.now();
+    const prev = this.lastPlayed[name] || 0;
+    if (now - prev < minGapMs) return false;
+    this.lastPlayed[name] = now;
+    return true;
+  }
+
+  tone(freqStart, freqEnd, duration, type = "sine", volume = 0.08, delay = 0) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    try {
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(40, freqStart), now);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+      }
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + Math.min(0.012, duration * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration + 0.015);
+    } catch {
+      // Never propagate audio errors to console
+    }
+  }
+
+  play(name) {
+    switch (name) {
+      case "uiClick":
+        if (!this.canPlay("uiClick", 40)) return;
+        this.tone(520, 620, 0.055, "triangle", 0.055);
+        break;
+      case "placeWall":
+        if (!this.canPlay("placeWall", 45)) return;
+        this.tone(220, 130, 0.09, "triangle", 0.09);
+        this.tone(330, 260, 0.05, "sine", 0.04, 0.02);
+        break;
+      case "placeTower":
+        if (!this.canPlay("placeTower", 50)) return;
+        this.tone(360, 520, 0.08, "triangle", 0.08);
+        this.tone(540, 760, 0.1, "sine", 0.07, 0.055);
+        break;
+      case "invalid":
+        if (!this.canPlay("invalid", 120)) return;
+        this.tone(185, 135, 0.11, "sawtooth", 0.05);
+        break;
+      case "waveStart":
+        if (!this.canPlay("waveStart", 180)) return;
+        this.tone(294, 294, 0.11, "triangle", 0.08, 0);
+        this.tone(392, 392, 0.12, "triangle", 0.085, 0.1);
+        this.tone(523, 554, 0.18, "sine", 0.09, 0.2);
+        break;
+      case "shoot":
+        if (!this.canPlay("shoot", 80)) return;
+        this.tone(860, 340, 0.06, "triangle", 0.04);
+        break;
+      case "kill":
+        if (!this.canPlay("kill", 65)) return;
+        this.tone(560, 820, 0.075, "sine", 0.065);
+        break;
+      case "leak":
+        if (!this.canPlay("leak", 120)) return;
+        this.tone(190, 85, 0.22, "sawtooth", 0.09);
+        this.tone(130, 70, 0.2, "triangle", 0.08, 0.05);
+        break;
+      case "waveClear":
+        if (!this.canPlay("waveClear", 200)) return;
+        this.tone(440, 440, 0.09, "triangle", 0.075, 0);
+        this.tone(554, 554, 0.09, "triangle", 0.075, 0.08);
+        this.tone(659, 700, 0.16, "sine", 0.085, 0.16);
+        break;
+      case "levelWin":
+        if (!this.canPlay("levelWin", 250)) return;
+        this.tone(523, 523, 0.1, "triangle", 0.08, 0);
+        this.tone(659, 659, 0.1, "triangle", 0.08, 0.1);
+        this.tone(784, 784, 0.11, "triangle", 0.085, 0.2);
+        this.tone(1046, 1046, 0.26, "sine", 0.095, 0.31);
+        break;
+      case "gameOver":
+        if (!this.canPlay("gameOver", 250)) return;
+        this.tone(330, 300, 0.14, "sawtooth", 0.07, 0);
+        this.tone(262, 230, 0.16, "sawtooth", 0.07, 0.14);
+        this.tone(196, 140, 0.3, "triangle", 0.085, 0.3);
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+// ===== pathfinding.js =====
+const GRID_SIZE = GRID_COLS * GRID_ROWS;
+const DIRS = [
+  { dc: 0, dr: 1 },
+  { dc: 1, dr: 0 },
+  { dc: -1, dr: 0 },
+  { dc: 0, dr: -1 },
+];
+
+// Reusable scratch buffers to avoid per-call TypedArray GC churn
+const inOpen = new Uint8Array(GRID_SIZE);
+const closed = new Uint8Array(GRID_SIZE);
+const gScore = new Int32Array(GRID_SIZE);
+const fScore = new Int32Array(GRID_SIZE);
+const cameFrom = new Int32Array(GRID_SIZE);
+const openList = new Int32Array(GRID_SIZE);
+
+function keyOf(col, row) {
+  return row * GRID_COLS + col;
+}
+
+function heuristic(colA, rowA, colB, rowB) {
+  return Math.abs(colA - colB) + Math.abs(rowA - rowB);
+}
+
+function inBounds(col, row) {
+  return col >= 0 && col < GRID_COLS && row >= 0 && row < GRID_ROWS;
+}
+
+/**
+ * A* shortest path from start to goal on the 2D grid.
+ * Returns an array of { col, row } from start to goal inclusive, or null if unreachable.
+ */
+function findPath(grid, start, goal, extraBlocked = null) {
+  if (!start || !goal || !inBounds(start.col, start.row) || !inBounds(goal.col, goal.row)) {
+    return null;
+  }
+
+  const startKey = keyOf(start.col, start.row);
+  const goalKey = keyOf(goal.col, goal.row);
+
+  if (
+    extraBlocked &&
+    ((extraBlocked.col === start.col && extraBlocked.row === start.row) ||
+      (extraBlocked.col === goal.col && extraBlocked.row === goal.row))
+  ) {
+    return null;
+  }
+
+  inOpen.fill(0);
+  closed.fill(0);
+  gScore.fill(1000000);
+  fScore.fill(1000000);
+  cameFrom.fill(-1);
+
+  let openLen = 1;
+  openList[0] = startKey;
+  gScore[startKey] = 0;
+  fScore[startKey] = heuristic(start.col, start.row, goal.col, goal.row);
+  inOpen[startKey] = 1;
+
+  while (openLen > 0) {
+    let bestIdx = 0;
+    let bestKey = openList[0];
+    let bestF = fScore[bestKey];
+    for (let i = 1; i < openLen; i++) {
+      const k = openList[i];
+      if (fScore[k] < bestF) {
+        bestF = fScore[k];
+        bestKey = k;
+        bestIdx = i;
+      }
+    }
+
+    if (bestKey === goalKey) {
+      const path = [];
+      let cur = goalKey;
+      while (cur !== -1) {
+        path.push({
+          col: cur % GRID_COLS,
+          row: Math.floor(cur / GRID_COLS),
+        });
+        cur = cameFrom[cur];
+      }
+      path.reverse();
+      return path;
+    }
+
+    // Swap-remove from openList (order doesn't matter since we scan min fScore)
+    openLen -= 1;
+    openList[bestIdx] = openList[openLen];
+    inOpen[bestKey] = 0;
+    closed[bestKey] = 1;
+
+    const curCol = bestKey % GRID_COLS;
+    const curRow = Math.floor(bestKey / GRID_COLS);
+
+    for (let i = 0; i < DIRS.length; i++) {
+      const nc = curCol + DIRS[i].dc;
+      const nr = curRow + DIRS[i].dr;
+      if (!inBounds(nc, nr)) continue;
+
+      const nk = keyOf(nc, nr);
+      if (closed[nk]) continue;
+
+      const isGoal = nc === goal.col && nr === goal.row;
+      if (!isGoal) {
+        if (grid[nr][nc] !== TILE_EMPTY) continue;
+        if (extraBlocked && extraBlocked.col === nc && extraBlocked.row === nr) continue;
+      }
+
+      const tentativeG = gScore[bestKey] + 1;
+      if (tentativeG < gScore[nk]) {
+        cameFrom[nk] = bestKey;
+        gScore[nk] = tentativeG;
+        fScore[nk] = tentativeG + heuristic(nc, nr, goal.col, goal.row);
+        if (!inOpen[nk]) {
+          openList[openLen++] = nk;
+          inOpen[nk] = 1;
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+// ===== game.js =====
+const MAX_PARTICLES = 120;
+const MAX_FLOATING_TEXTS = 24;
+const MAX_MUZZLE_FLASHES = 24;
+
+let nextEntityId = 1;
+
+class PathDefenderGame {
+  constructor({ storage, audio } = {}) {
+    this.storage = storage || null;
+    this.audio = audio || null;
+    this.speedMultiplier = 1;
+    this.levelIndex = 0;
+    this.score = 0;
+    this.levelStartScore = 0;
+    this.levelScore = 0;
+    this.bestScore = this.storage ? this.storage.getBestScore() : 0;
+    this.newBestAchieved = false;
+    this.totalKills = 0;
+    this.levelKills = 0;
+    this.maxPathLen = 0;
+    this.pausedFrom = null;
+    this.elapsed = 0;
+    this.shakeTime = 0;
+    this.gateFlash = 0;
+    this.gridVersion = 0;
+    this.tutorialDone = this.storage ? this.storage.isTutorialDone() : false;
+
+    // Start on title screen with highest unlocked level previewed (default level 1)
+    const initialIdx = this.storage
+      ? Math.max(0, Math.min(LEVELS.length - 1, this.storage.getMaxUnlockedLevel() - 1))
+      : 0;
+    this.loadLevelBoard(initialIdx, { status: "title", resetRunScore: true });
+  }
+
+  get totalLevels() {
+    return LEVELS.length;
+  }
+
+  get waves() {
+    return this.level.waves;
+  }
+
+  get isPlaying() {
+    return this.status === "prep" || this.status === "wave";
+  }
+
+  get isResultScreen() {
+    return (
+      this.status === "level_won" ||
+      this.status === "campaign_won" ||
+      this.status === "lost"
+    );
+  }
+
+  loadLevelBoard(levelIndex, { status = "prep", resetRunScore = false, carryScore = null } = {}) {
+    this.levelIndex = Math.max(0, Math.min(LEVELS.length - 1, levelIndex));
+    this.level = getLevelByIndex(this.levelIndex);
+    this.startCell = { ...this.level.start };
+    this.goalCell = { ...this.level.goal };
+
+    this.grid = Array.from({ length: GRID_ROWS }, () =>
+      Array(GRID_COLS).fill(TILE_EMPTY)
+    );
+    for (const rock of this.level.rocks || []) {
+      if (
+        inBounds(rock.col, rock.row) &&
+        !(rock.col === this.startCell.col && rock.row === this.startCell.row) &&
+        !(rock.col === this.goalCell.col && rock.row === this.goalCell.row)
+      ) {
+        this.grid[rock.row][rock.col] = TILE_ROCK;
+      }
+    }
+
+    if (resetRunScore) {
+      this.score = 0;
+      this.levelStartScore = 0;
+      this.totalKills = 0;
+      this.newBestAchieved = false;
+    } else if (typeof carryScore === "number") {
+      this.score = carryScore;
+      this.levelStartScore = carryScore;
+    } else {
+      this.score = this.levelStartScore;
+    }
+
+    this.levelScore = 0;
+    this.levelKills = 0;
+    this.gold = this.level.initialGold;
+    this.hp = this.level.initialHp;
+    this.maxHp = this.level.initialHp;
+    this.waveIndex = 0;
+    this.status = status;
+    this.pausedFrom = null;
+    this.towers = [];
+    this.enemies = [];
+    this.projectiles = [];
+    this.particles = [];
+    this.floatingTexts = [];
+    this.muzzleFlashes = [];
+    this.tileAnims = new Map();
+    this.spawnQueue = [];
+    this.spawnTimer = 0;
+    this.activeWave = null;
+    this.shakeTime = 0;
+    this.gateFlash = 0;
+    this.wallsPlaced = 0;
+    this.lastPlacedWall = null;
+    this.inspectedTowerId = null;
+    this.gridVersion += 1;
+    this.path = findPath(this.grid, this.startCell, this.goalCell);
+    this.maxPathLen = this.path ? this.path.length : 0;
+    this.bestScore = Math.max(this.bestScore, this.storage ? this.storage.getBestScore() : 0);
+    this.guideCacheKey = "";
+    this.guideCache = null;
+
+    if (status === "title") {
+      this.toast = {
+        text: `第 ${this.level.id} 关「${this.level.name}」· ${this.level.subtitle}`,
+        timer: 0,
+        tone: "info",
+      };
+    } else {
+      this.toast = {
+        text: this.getDefaultPrepToast(),
+        timer: 0,
+        tone: "info",
+      };
+    }
+  }
+
+  getDefaultPrepToast() {
+    const guide = this.getGuideState();
+    if (guide) {
+      if (guide.step === "wall") {
+        return "新手指引 ①：拖拽或点击闪光格放置「绕路块」，拉长敌军路线";
+      }
+      if (guide.step === "tower") {
+        return "新手指引 ②：选中「哨戒塔」建在绕路块或路旁进行拦截";
+      }
+      if (guide.step === "wave") {
+        return "新手指引 ③：防线已就绪！点击「开始第 1 波」迎战敌军";
+      }
+    }
+    const nextWaveNum = Math.min(this.waveIndex + 1, this.waves.length);
+    return `第 ${this.level.id} 关备战中：铺块绕路 / 部署炮塔，点击「开始第 ${nextWaveNum} 波」`;
+  }
+
+  /**
+   * Non-blocking visual onboarding state for Level 1 Wave 1 prep.
+   * Returns { step: "wall"|"tower"|"wave", targetCell, label } or null.
+   */
+  getGuideState() {
+    if (
+      this.tutorialDone ||
+      this.status !== "prep" ||
+      this.level.id !== 1 ||
+      this.waveIndex !== 0
+    ) {
+      return null;
+    }
+
+    const key = `${this.gridVersion}|${this.wallsPlaced}|${this.towers.length}|${this.gold}`;
+    if (key === this.guideCacheKey) {
+      return this.guideCache;
+    }
+    this.guideCacheKey = key;
+
+    if (this.towers.length > 0) {
+      this.guideCache = {
+        step: "wave",
+        targetCell: null,
+        label: "开始迎战",
+      };
+      return this.guideCache;
+    }
+
+    if (this.wallsPlaced === 0 && this.gold >= COSTS.wall) {
+      let targetCell = null;
+      const baseLen = this.path ? this.path.length : 0;
+      if (this.path && this.path.length > 2) {
+        const mid = Math.floor(this.path.length / 2);
+        const candidates = [];
+        for (let offset = 0; offset < this.path.length; offset++) {
+          const idx1 = mid + offset;
+          const idx2 = mid - offset;
+          if (idx1 > 1 && idx1 < this.path.length - 2) candidates.push(this.path[idx1]);
+          if (offset > 0 && idx2 > 1 && idx2 < this.path.length - 2) candidates.push(this.path[idx2]);
+        }
+        for (const c of candidates) {
+          const check = this.evaluatePlacement("wall", c.col, c.row);
+          if (check.valid && check.path && check.path.length >= baseLen) {
+            targetCell = { col: c.col, row: c.row };
+            break;
+          }
+        }
+      }
+      this.guideCache = {
+        step: "wall",
+        targetCell,
+        label: "点此/拖入绕路块",
+      };
+      return this.guideCache;
+    }
+
+    if (this.gold >= COSTS.tower) {
+      let targetCell = null;
+      if (
+        this.lastPlacedWall &&
+        inBounds(this.lastPlacedWall.col, this.lastPlacedWall.row) &&
+        this.grid[this.lastPlacedWall.row][this.lastPlacedWall.col] === TILE_WALL
+      ) {
+        targetCell = { ...this.lastPlacedWall };
+      } else if (this.path && this.path.length > 2) {
+        const mid = this.path[Math.floor(this.path.length / 2)];
+        const neighbors = [
+          { col: mid.col - 1, row: mid.row },
+          { col: mid.col + 1, row: mid.row },
+          { col: mid.col, row: mid.row },
+        ];
+        for (const n of neighbors) {
+          if (this.evaluatePlacement("tower", n.col, n.row).valid) {
+            targetCell = n;
+            break;
+          }
+        }
+      }
+      this.guideCache = {
+        step: "tower",
+        targetCell,
+        label: "点此建哨戒塔",
+      };
+      return this.guideCache;
+    }
+
+    this.guideCache = {
+      step: "wave",
+      targetCell: null,
+      label: "开始迎战",
+    };
+    return this.guideCache;
+  }
+
+  inspectTowerAt(col, row) {
+    const tower = this.towers.find((t) => t.col === col && t.row === row);
+    if (!tower) {
+      this.inspectedTowerId = null;
+      return null;
+    }
+    this.inspectedTowerId = this.inspectedTowerId === tower.id ? null : tower.id;
+    return this.inspectedTowerId ? tower : null;
+  }
+
+  getInspectedTower() {
+    if (!this.inspectedTowerId) return null;
+    return this.towers.find((t) => t.id === this.inspectedTowerId) || null;
+  }
+
+  selectLevel(levelIndex) {
+    const target = getLevelByIndex(levelIndex);
+    if (this.storage && !this.storage.isLevelUnlocked(target.id)) {
+      this.playSound("invalid");
+      return false;
+    }
+    this.playSound("uiClick");
+    this.loadLevelBoard(levelIndex, { status: "title", resetRunScore: true });
+    return true;
+  }
+
+  startGame(levelIndex = this.levelIndex) {
+    const target = getLevelByIndex(levelIndex);
+    if (this.storage && !this.storage.isLevelUnlocked(target.id)) {
+      levelIndex = 0;
+    }
+    this.playSound("uiClick");
+    this.loadLevelBoard(levelIndex, { status: "prep", resetRunScore: true });
+    return true;
+  }
+
+  advanceToNextLevel() {
+    if (this.levelIndex + 1 >= LEVELS.length) {
+      return this.startGame(0);
+    }
+    this.playSound("uiClick");
+    this.loadLevelBoard(this.levelIndex + 1, {
+      status: "prep",
+      resetRunScore: false,
+      carryScore: this.score,
+    });
+    return true;
+  }
+
+  restartLevel() {
+    this.playSound("uiClick");
+    this.loadLevelBoard(this.levelIndex, {
+      status: "prep",
+      resetRunScore: false,
+    });
+    return true;
+  }
+
+  reset() {
+    return this.restartLevel();
+  }
+
+  returnToTitle() {
+    this.playSound("uiClick");
+    this.loadLevelBoard(this.levelIndex, { status: "title", resetRunScore: true });
+  }
+
+  togglePause() {
+    if (this.status === "prep" || this.status === "wave") {
+      this.pausedFrom = this.status;
+      this.status = "paused";
+      this.inspectedTowerId = null;
+      this.playSound("uiClick");
+      this.setToast("战斗已暂停，按 P / Esc 或点击「继续」恢复", "info", 0);
+      return true;
+    }
+    if (this.status === "paused") {
+      this.status = this.pausedFrom || "prep";
+      this.pausedFrom = null;
+      this.playSound("uiClick");
+      this.setToast("战斗恢复！", "info", 1.5);
+      return true;
+    }
+    return false;
+  }
+
+  pauseIfActive() {
+    if (this.status === "wave") {
+      this.pausedFrom = "wave";
+      this.status = "paused";
+      this.inspectedTowerId = null;
+      this.setToast("切回前台后点击「继续」恢复波次", "info", 0);
+      return true;
+    }
+    return false;
+  }
+
+  playSound(name) {
+    if (this.audio) {
+      this.audio.play(name);
+    }
+  }
+
+  addScore(points) {
+    const pts = Math.max(0, Math.floor(points));
+    if (pts <= 0) return;
+    this.score += pts;
+    this.levelScore += pts;
+    if (this.score > this.bestScore) {
+      this.bestScore = this.score;
+      this.newBestAchieved = true;
+      if (this.storage) {
+        this.storage.recordScore(this.score);
+      }
+    }
+  }
+
+  setToast(text, tone = "info", duration = 2.6) {
+    this.toast = { text, timer: duration, tone };
+  }
+
+  toggleSpeed() {
+    this.speedMultiplier = this.speedMultiplier === 1 ? 2 : 1;
+    this.playSound("uiClick");
+    return this.speedMultiplier;
+  }
+
+  isStartOrGoal(col, row) {
+    return (
+      (col === this.startCell.col && row === this.startCell.row) ||
+      (col === this.goalCell.col && row === this.goalCell.row)
+    );
+  }
+
+  hasEnemyNearCell(col, row) {
+    const cx = col + 0.5;
+    const cy = row + 0.5;
+    for (const e of this.enemies) {
+      if (Math.abs(e.x - cx) < 0.62 && Math.abs(e.y - cy) < 0.62) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Evaluate whether placing `type` ('wall' | 'tower') at (col, row) is legal,
+   * and return preview A* path if valid.
+   */
+  evaluatePlacement(type, col, row) {
+    if (!this.isPlaying) {
+      return { valid: false, reason: "当前非建造状态", path: null };
+    }
+    if (!inBounds(col, row)) {
+      return { valid: false, reason: "超出网格范围", path: null };
+    }
+    if (this.isStartOrGoal(col, row)) {
+      return { valid: false, reason: "起点与城门不可占用", path: null };
+    }
+
+    const currentTile = this.grid[row][col];
+    if (currentTile === TILE_ROCK) {
+      return { valid: false, reason: "天然岩障不可建造", path: null };
+    }
+
+    const cost = COSTS[type];
+    if (this.gold < cost) {
+      return { valid: false, reason: `金币不足（需要 ${cost}）`, path: null };
+    }
+
+    if (type === "wall") {
+      if (currentTile !== TILE_EMPTY) {
+        return { valid: false, reason: "该格已有建筑", path: null };
+      }
+      if (this.hasEnemyNearCell(col, row)) {
+        return { valid: false, reason: "敌人正在此格通过", path: null };
+      }
+      const nextPath = findPath(this.grid, this.startCell, this.goalCell, { col, row });
+      if (!nextPath) {
+        return { valid: false, reason: "不能完全封死进攻路线", path: null };
+      }
+      for (const e of this.enemies) {
+        const ec = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(e.x)));
+        const er = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(e.y)));
+        const ep = findPath(this.grid, { col: ec, row: er }, this.goalCell, { col, row });
+        if (!ep) {
+          return { valid: false, reason: "不能困住行进中的敌人", path: null };
+        }
+      }
+      return { valid: true, reason: "", path: nextPath };
+    }
+
+    if (type === "tower") {
+      if (currentTile === TILE_TOWER) {
+        return { valid: false, reason: "该格已有炮塔", path: null };
+      }
+      if (currentTile === TILE_WALL) {
+        return { valid: true, reason: "", path: this.path };
+      }
+      if (this.hasEnemyNearCell(col, row)) {
+        return { valid: false, reason: "敌人正在此格通过", path: null };
+      }
+      const nextPath = findPath(this.grid, this.startCell, this.goalCell, { col, row });
+      if (!nextPath) {
+        return { valid: false, reason: "不能完全封死进攻路线", path: null };
+      }
+      for (const e of this.enemies) {
+        const ec = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(e.x)));
+        const er = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(e.y)));
+        const ep = findPath(this.grid, { col: ec, row: er }, this.goalCell, { col, row });
+        if (!ep) {
+          return { valid: false, reason: "不能困住行进中的敌人", path: null };
+        }
+      }
+      return { valid: true, reason: "", path: nextPath };
+    }
+
+    return { valid: false, reason: "未知地块类型", path: null };
+  }
+
+  placeTile(type, col, row) {
+    const check = this.evaluatePlacement(type, col, row);
+    if (!check.valid) {
+      this.playSound("invalid");
+      this.setToast(check.reason, "warn", 2.0);
+      return false;
+    }
+
+    const oldLen = this.path ? this.path.length : 0;
+    const cost = COSTS[type];
+    this.gold -= cost;
+    this.gridVersion += 1;
+    this.inspectedTowerId = null;
+    this.tileAnims.set(`${col},${row}`, { age: 0, duration: 0.22 });
+
+    if (type === "wall") {
+      this.grid[row][col] = TILE_WALL;
+      this.wallsPlaced += 1;
+      this.lastPlacedWall = { col, row };
+      this.path = check.path;
+      this.rerouteActiveEnemies();
+      const newLen = this.path.length;
+      if (newLen > this.maxPathLen) this.maxPathLen = newLen;
+      this.playSound("placeWall");
+      if (newLen > oldLen) {
+        this.spawnFloatingText(col + 0.5, row + 0.35, `路线+${newLen - oldLen}`, "#4ade80");
+        this.setToast(`铺路成功！路线拉长：${oldLen} → ${newLen} 格`, "good", 2.0);
+      } else {
+        this.setToast(`已放置绕路块（当前路线 ${newLen} 格）`, "info", 1.6);
+      }
+    } else if (type === "tower") {
+      const wasEmpty = this.grid[row][col] === TILE_EMPTY;
+      this.grid[row][col] = TILE_TOWER;
+      this.towers.push({
+        id: nextEntityId++,
+        col,
+        row,
+        x: col + 0.5,
+        y: row + 0.5,
+        angle: Math.PI / 2,
+        cooldown: 0,
+        range: TOWER_SPEC.range,
+        damage: TOWER_SPEC.damage,
+        fireInterval: TOWER_SPEC.fireInterval,
+        recoil: 0,
+      });
+      if (wasEmpty) {
+        this.path = check.path;
+        this.rerouteActiveEnemies();
+        if (this.path && this.path.length > this.maxPathLen) {
+          this.maxPathLen = this.path.length;
+        }
+      }
+      this.playSound("placeTower");
+      this.spawnFloatingText(col + 0.5, row + 0.35, "哨戒塔就绪", "#38bdf8");
+      this.setToast("炮塔部署完成！进入射程自动开火", "good", 1.8);
+    }
+
+    this.spawnBurst(col + 0.5, row + 0.5, type === "tower" ? "#38bdf8" : "#94a3b8", 8);
+    return true;
+  }
+
+  rerouteActiveEnemies() {
+    for (const e of this.enemies) {
+      const ec = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(e.x)));
+      const er = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(e.y)));
+      const ep = findPath(this.grid, { col: ec, row: er }, this.goalCell);
+      if (ep && ep.length > 0) {
+        e.path = ep;
+        e.pathIndex = ep.length > 1 ? 1 : 0;
+      }
+    }
+  }
+
+  startNextWave() {
+    if (this.status !== "prep") return false;
+    if (this.waveIndex >= this.waves.length) return false;
+
+    if (!this.tutorialDone) {
+      this.tutorialDone = true;
+      this.guideCacheKey = "";
+      this.guideCache = null;
+      if (this.storage) {
+        this.storage.markTutorialDone();
+      }
+    }
+
+    this.inspectedTowerId = null;
+    this.activeWave = this.waves[this.waveIndex];
+    this.spawnQueue = flattenWaveQueue(this.activeWave);
+    this.spawnTimer = 0.12;
+    this.status = "wave";
+    this.playSound("waveStart");
+    const label = this.activeWave.label ? `「${this.activeWave.label}」` : "";
+    this.setToast(
+      `第 ${this.activeWave.id}/${this.waves.length} 波${label}来袭！`,
+      "info",
+      2.2
+    );
+    return true;
+  }
+
+  spawnEnemy(spec) {
+    const path = this.path
+      ? this.path.map((p) => ({ ...p }))
+      : findPath(this.grid, this.startCell, this.goalCell);
+    if (!path || path.length === 0) return;
+
+    const visual = ENEMY_VISUALS[spec.type] || ENEMY_VISUALS.normal;
+    this.enemies.push({
+      id: nextEntityId++,
+      type: spec.type || "normal",
+      x: this.startCell.col + 0.5,
+      y: this.startCell.row + 0.5,
+      hp: spec.hp,
+      maxHp: spec.hp,
+      speed: spec.speed,
+      goldReward: spec.goldReward,
+      scoreReward: spec.scoreReward,
+      color: visual.color,
+      radiusScale: visual.radiusScale,
+      shape: visual.shape,
+      path,
+      pathIndex: path.length > 1 ? 1 : 0,
+      hitFlash: 0,
+    });
+  }
+
+  spawnBurst(x, y, color, count = 6) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const speed = 1.2 + Math.random() * 2.2;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.32 + Math.random() * 0.2,
+        maxLife: 0.52,
+        color,
+        radius: 2 + Math.random() * 2,
+      });
+    }
+    if (this.particles.length > MAX_PARTICLES) {
+      this.particles.splice(0, this.particles.length - MAX_PARTICLES);
+    }
+  }
+
+  spawnFloatingText(x, y, text, color = "#f8fafc") {
+    this.floatingTexts.push({
+      x: Math.max(0.7, Math.min(GRID_COLS - 0.7, x)),
+      y: Math.max(0.5, Math.min(GRID_ROWS - 0.4, y)),
+      text,
+      color,
+      life: 0.85,
+      maxLife: 0.85,
+    });
+    if (this.floatingTexts.length > MAX_FLOATING_TEXTS) {
+      this.floatingTexts.shift();
+    }
+  }
+
+  spawnMuzzleFlash(x, y) {
+    this.muzzleFlashes.push({ x, y, life: 0.1, maxLife: 0.1 });
+    if (this.muzzleFlashes.length > MAX_MUZZLE_FLASHES) {
+      this.muzzleFlashes.shift();
+    }
+  }
+
+  update(rawDt) {
+    if (this.status === "paused") {
+      return;
+    }
+
+    const dt = rawDt * (this.status === "wave" ? this.speedMultiplier : 1);
+    this.elapsed += dt;
+
+    if (this.toast.timer > 0) {
+      this.toast.timer = Math.max(0, this.toast.timer - rawDt);
+      if (this.toast.timer === 0 && this.status === "prep") {
+        this.toast = {
+          text: this.getDefaultPrepToast(),
+          timer: 0,
+          tone: "info",
+        };
+      }
+    }
+
+    if (this.shakeTime > 0) {
+      this.shakeTime = Math.max(0, this.shakeTime - rawDt);
+    }
+
+    if (this.gateFlash > 0) {
+      this.gateFlash = Math.max(0, this.gateFlash - rawDt * 2.5);
+    }
+
+    // Update tile placement pop animations
+    if (this.tileAnims.size > 0) {
+      for (const [k, anim] of this.tileAnims.entries()) {
+        anim.age += rawDt;
+        if (anim.age >= anim.duration) {
+          this.tileAnims.delete(k);
+        }
+      }
+    }
+
+    // Update muzzle flashes
+    for (let i = this.muzzleFlashes.length - 1; i >= 0; i--) {
+      this.muzzleFlashes[i].life -= dt;
+      if (this.muzzleFlashes[i].life <= 0) {
+        this.muzzleFlashes.splice(i, 1);
+      }
+    }
+
+    // Update particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+      }
+    }
+
+    // Update floating texts
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.y -= 0.75 * rawDt;
+      ft.life -= rawDt;
+      if (ft.life <= 0) {
+        this.floatingTexts.splice(i, 1);
+      }
+    }
+
+    if (this.status !== "wave") return;
+
+    // 1. Spawn enemies
+    if (this.spawnQueue.length > 0 && this.activeWave) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        const nextSpec = this.spawnQueue.shift();
+        if (nextSpec) {
+          this.spawnEnemy(nextSpec);
+          this.spawnTimer = nextSpec.interval || 0.7;
+        }
+      }
+    }
+
+    // 2. Move enemies
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+
+      let remaining = e.speed * dt;
+      let leaked = false;
+
+      while (remaining > 0) {
+        const targetCell = e.path[e.pathIndex];
+        if (!targetCell) {
+          leaked = true;
+          break;
+        }
+        const tx = targetCell.col + 0.5;
+        const ty = targetCell.row + 0.5;
+        const dx = tx - e.x;
+        const dy = ty - e.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist <= remaining) {
+          e.x = tx;
+          e.y = ty;
+          remaining -= dist;
+          e.pathIndex += 1;
+          if (e.pathIndex >= e.path.length) {
+            leaked = true;
+            break;
+          }
+        } else {
+          e.x += (dx / dist) * remaining;
+          e.y += (dy / dist) * remaining;
+          remaining = 0;
+        }
+      }
+
+      if (leaked) {
+        const leakDamage = e.type === "boss" ? 2 : 1;
+        this.enemies.splice(i, 1);
+        this.hp = Math.max(0, this.hp - leakDamage);
+        this.shakeTime = 0.22;
+        this.gateFlash = 1;
+        this.playSound("leak");
+        this.spawnBurst(this.goalCell.col + 0.5, this.goalCell.row + 0.5, "#ef4444", 12);
+        this.spawnFloatingText(
+          this.goalCell.col + 0.5,
+          this.goalCell.row + 0.3,
+          `-${leakDamage} 血`,
+          "#f87171"
+        );
+        this.setToast(`漏怪！城门受损 -${leakDamage}，剩余血量 ${this.hp}`, "danger", 2.0);
+        if (this.hp <= 0) {
+          this.status = "lost";
+          this.enemies = [];
+          this.projectiles = [];
+          this.spawnQueue = [];
+          if (this.storage) {
+            this.storage.recordScore(this.score);
+          }
+          this.playSound("gameOver");
+          this.setToast("城门失守！可重新挑战本关或返回主菜单", "danger", 0);
+          return;
+        }
+      }
+    }
+
+    // 3. Towers aim and shoot
+    for (const t of this.towers) {
+      if (t.cooldown > 0) t.cooldown = Math.max(0, t.cooldown - dt);
+      if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - dt * 5);
+
+      let target = null;
+      let bestProgress = -1;
+
+      for (const e of this.enemies) {
+        const d = Math.hypot(e.x - t.x, e.y - t.y);
+        if (d <= t.range) {
+          const progress = e.pathIndex / Math.max(1, e.path.length);
+          if (progress > bestProgress) {
+            bestProgress = progress;
+            target = e;
+          }
+        }
+      }
+
+      if (target) {
+        t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+        if (t.cooldown <= 0) {
+          t.cooldown = t.fireInterval;
+          t.recoil = 1;
+          const mx = t.x + Math.cos(t.angle) * 0.28;
+          const my = t.y + Math.sin(t.angle) * 0.28;
+          this.playSound("shoot");
+          this.spawnMuzzleFlash(mx, my);
+          this.projectiles.push({
+            x: mx,
+            y: my,
+            prevX: mx,
+            prevY: my,
+            targetId: target.id,
+            lastTx: target.x,
+            lastTy: target.y,
+            damage: t.damage,
+            speed: TOWER_SPEC.projectileSpeed,
+          });
+        }
+      }
+    }
+
+    // 4. Update projectiles (with O(1) enemy lookup)
+    let enemyMap = null;
+    if (this.projectiles.length > 0 && this.enemies.length > 0) {
+      enemyMap = new Map();
+      for (const e of this.enemies) {
+        enemyMap.set(e.id, e);
+      }
+    }
+
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.prevX = pr.x;
+      pr.prevY = pr.y;
+      const target = enemyMap ? enemyMap.get(pr.targetId) : null;
+      const tx = target ? target.x : pr.lastTx;
+      const ty = target ? target.y : pr.lastTy;
+      if (target) {
+        pr.lastTx = tx;
+        pr.lastTy = ty;
+      }
+
+      const dx = tx - pr.x;
+      const dy = ty - pr.y;
+      const dist = Math.hypot(dx, dy);
+      const step = pr.speed * dt;
+
+      if (dist <= step + 0.12) {
+        if (target && target.hp > 0) {
+          target.hp -= pr.damage;
+          target.hitFlash = 0.12;
+          this.spawnBurst(target.x, target.y, "#fde047", 4);
+          if (target.hp <= 0) {
+            const idx = this.enemies.indexOf(target);
+            if (idx !== -1) this.enemies.splice(idx, 1);
+            if (enemyMap) enemyMap.delete(target.id);
+            this.gold += target.goldReward;
+            this.addScore(target.scoreReward);
+            this.levelKills += 1;
+            this.totalKills += 1;
+            this.playSound("kill");
+            this.spawnBurst(target.x, target.y, target.color, 9);
+            this.spawnFloatingText(target.x, target.y - 0.15, `+${target.goldReward}金`, "#fde047");
+          }
+        }
+        this.projectiles.splice(i, 1);
+      } else {
+        pr.x += (dx / dist) * step;
+        pr.y += (dy / dist) * step;
+      }
+    }
+
+    // 5. Check wave completion
+    if (this.spawnQueue.length === 0 && this.enemies.length === 0) {
+      const pathBonus = (this.path ? this.path.length : 0) * 4;
+      if (this.activeWave) {
+        this.gold += this.activeWave.clearGold;
+        this.addScore(this.activeWave.clearScore + pathBonus);
+      }
+      this.waveIndex += 1;
+      this.activeWave = null;
+      this.projectiles = [];
+
+      if (this.waveIndex >= this.waves.length) {
+        const hpBonus = this.hp * 25;
+        this.addScore(hpBonus);
+        if (this.storage) {
+          this.storage.recordLevelClear(this.level.id);
+          this.storage.recordScore(this.score);
+        }
+        this.playSound("levelWin");
+        if (this.levelIndex + 1 < LEVELS.length) {
+          this.status = "level_won";
+          this.setToast(
+            `第 ${this.level.id} 关守城成功！血量奖励 +${hpBonus} 分`,
+            "good",
+            0
+          );
+        } else {
+          this.status = "campaign_won";
+          this.setToast(
+            `全关卡通关！最终总分 ${this.score}`,
+            "good",
+            0
+          );
+        }
+      } else {
+        this.status = "prep";
+        this.playSound("waveClear");
+        this.setToast(
+          `第 ${this.waveIndex} 波击退！路线加分 +${pathBonus}，备战第 ${this.waveIndex + 1} 波`,
+          "good",
+          3.2
+        );
+      }
+    }
+  }
+}
+
+// ===== renderer.js =====
+class BoardRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.cellSize = 48;
+    this.boardW = GRID_COLS * this.cellSize;
+    this.boardH = GRID_ROWS * this.cellSize;
+    this.dpr = 1;
+    this.reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  resize(maxWidth, maxHeight) {
+    if (!Number.isFinite(maxWidth) || !Number.isFinite(maxHeight)) return;
+    if (maxWidth < 40 || maxHeight < 40) return;
+
+    const safeW = Math.floor(maxWidth);
+    const safeH = Math.floor(maxHeight);
+    const cell = Math.max(
+      20,
+      Math.floor(Math.min(safeW / GRID_COLS, safeH / GRID_ROWS))
+    );
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    if (cell === this.cellSize && dpr === this.dpr && this.canvas.width > 0) {
+      return;
+    }
+
+    this.cellSize = cell;
+    this.boardW = cell * GRID_COLS;
+    this.boardH = cell * GRID_ROWS;
+    this.dpr = dpr;
+
+    this.canvas.width = Math.round(this.boardW * this.dpr);
+    this.canvas.height = Math.round(this.boardH * this.dpr);
+    this.canvas.style.width = `${this.boardW}px`;
+    this.canvas.style.height = `${this.boardH}px`;
+  }
+
+  clientToCell(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) {
+      return null;
+    }
+    const col = Math.floor((x / rect.width) * GRID_COLS);
+    const row = Math.floor((y / rect.height) * GRID_ROWS);
+    if (col < 0 || col >= GRID_COLS || row < 0 || row >= GRID_ROWS) {
+      return null;
+    }
+    return { col, row };
+  }
+
+  getTileScale(game, col, row) {
+    if (!game.tileAnims || game.tileAnims.size === 0) return 1;
+    const anim = game.tileAnims.get(`${col},${row}`);
+    if (!anim) return 1;
+    const t = Math.min(1, anim.age / anim.duration);
+    // Elastic pop-in: 0.45 -> 1.08 -> 1.0
+    if (t < 0.65) {
+      const k = t / 0.65;
+      return 0.45 + 0.63 * (1 - (1 - k) * (1 - k));
+    }
+    const k = (t - 0.65) / 0.35;
+    return 1.08 - 0.08 * k;
+  }
+
+  render(game, interaction) {
+    const ctx = this.ctx;
+    const cs = this.cellSize;
+
+    ctx.save();
+    ctx.scale(this.dpr, this.dpr);
+
+    // Subtle screen shake on gate hit (respects reduced motion)
+    if (game.shakeTime > 0 && !this.reducedMotion) {
+      const mag = Math.min(4, game.shakeTime * 18);
+      const ox = (Math.random() - 0.5) * mag * 2;
+      const oy = (Math.random() - 0.5) * mag * 2;
+      ctx.translate(ox, oy);
+    }
+
+    // Clear background
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, this.boardW, this.boardH);
+
+    // 1. Draw grid cells
+    ctx.strokeStyle = COLORS.cellBorder;
+    ctx.lineWidth = 1;
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? COLORS.cellA : COLORS.cellB;
+        ctx.fillRect(c * cs, r * cs, cs, cs);
+        ctx.strokeRect(c * cs + 0.5, r * cs + 0.5, cs - 1, cs - 1);
+      }
+    }
+
+    // 2. Draw Start and Goal cells with gentle pulse beacon
+    const pulse = this.reducedMotion ? 0.5 : (Math.sin(game.elapsed * 3.4) + 1) * 0.5;
+    this.drawSpecialCell(
+      ctx,
+      game.startCell.col,
+      game.startCell.row,
+      COLORS.start,
+      COLORS.startGlow,
+      "刷怪",
+      pulse
+    );
+    this.drawSpecialCell(
+      ctx,
+      game.goalCell.col,
+      game.goalCell.row,
+      COLORS.goal,
+      COLORS.goalGlow,
+      "城门",
+      1 - pulse
+    );
+
+    // 3. Draw current enemy path + directional chevrons
+    if (game.path && game.path.length > 1) {
+      this.drawPath(ctx, game.path, COLORS.pathLine, Math.max(2.5, cs * 0.08), game.elapsed * 22);
+      this.drawPathChevrons(ctx, game.path, game.elapsed);
+    }
+
+    // 4. Draw rocks, walls & towers
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        const tile = game.grid[r][c];
+        if (tile === TILE_ROCK) {
+          this.drawRockTile(ctx, c, r);
+        } else if (tile === TILE_WALL || tile === TILE_TOWER) {
+          const scale = this.getTileScale(game, c, r);
+          this.drawWallTile(ctx, c, r, tile === TILE_TOWER, scale);
+        }
+      }
+    }
+
+    // Inspected tower range ring
+    const inspectedTower = game.getInspectedTower ? game.getInspectedTower() : null;
+    if (inspectedTower && game.isPlaying) {
+      this.drawRangeRing(ctx, inspectedTower.x * cs, inspectedTower.y * cs, inspectedTower.range * cs, true);
+    }
+
+    for (const tower of game.towers) {
+      const scale = this.getTileScale(game, tower.col, tower.row);
+      this.drawTower(ctx, tower, scale);
+    }
+
+    // 4b. Onboarding target cell highlight (non-blocking visual cue)
+    const guide = game.getGuideState ? game.getGuideState() : null;
+    if (guide && guide.targetCell && !interaction.draggingTool) {
+      this.drawGuideTarget(ctx, guide.targetCell, guide.step, guide.label, game.elapsed);
+    }
+
+    // 5. Draw hover / drag preview (only during active play)
+    if (game.isPlaying && interaction.preview && interaction.hoverCell) {
+      const { col, row } = interaction.hoverCell;
+      const { valid, path } = interaction.preview;
+      const type = interaction.activeTool;
+
+      if (valid && path && path.length > 1) {
+        this.drawPath(ctx, path, COLORS.pathPreviewOk, Math.max(2.5, cs * 0.07), -game.elapsed * 30);
+      }
+
+      if (type === "tower") {
+        this.drawRangeRing(
+          ctx,
+          (col + 0.5) * cs,
+          (row + 0.5) * cs,
+          TOWER_SPEC.range * cs,
+          valid
+        );
+      }
+
+      ctx.fillStyle = valid ? COLORS.validPreview : COLORS.invalidPreview;
+      ctx.fillRect(col * cs + 2, row * cs + 2, cs - 4, cs - 4);
+      ctx.strokeStyle = valid ? "#4ade80" : "#f87171";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(col * cs + 2, row * cs + 2, cs - 4, cs - 4);
+
+      // Path length delta pill on preview
+      const baseLen = game.path ? game.path.length : 0;
+      const nextLen = valid && path ? path.length : baseLen;
+      const delta = nextLen - baseLen;
+      if (valid && delta > 0) {
+        this.drawCellBadge(ctx, col, row, `+${delta} 格`, "#15803d", "#dcfce7");
+      } else if (!valid) {
+        this.drawCellBadge(ctx, col, row, "不可建", "#991b1b", "#fee2e2");
+      }
+    }
+
+    // 6. Draw enemies
+    for (const enemy of game.enemies) {
+      this.drawEnemy(ctx, enemy);
+    }
+
+    // 7. Draw muzzle flashes
+    if (game.muzzleFlashes && game.muzzleFlashes.length > 0) {
+      ctx.save();
+      for (const mf of game.muzzleFlashes) {
+        const a = Math.max(0, mf.life / mf.maxLife);
+        ctx.globalAlpha = a * 0.9;
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(mf.x * cs, mf.y * cs, cs * (0.14 + (1 - a) * 0.08), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 8. Draw projectiles with subtle trails
+    if (game.projectiles.length > 0) {
+      ctx.save();
+      const prRadius = Math.max(2.6, cs * 0.085);
+      for (const pr of game.projectiles) {
+        if (pr.prevX !== undefined) {
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.45)";
+          ctx.lineWidth = Math.max(1.8, prRadius * 0.9);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(pr.prevX * cs, pr.prevY * cs);
+          ctx.lineTo(pr.x * cs, pr.y * cs);
+          ctx.stroke();
+        }
+        ctx.fillStyle = COLORS.projectile;
+        ctx.beginPath();
+        ctx.arc(pr.x * cs, pr.y * cs, prRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 9. Draw particles (single save/restore)
+    if (game.particles.length > 0) {
+      ctx.save();
+      for (const p of game.particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x * cs, p.y * cs, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 10. Draw floating feedback texts
+    if (game.floatingTexts.length > 0) {
+      ctx.save();
+      ctx.font = `700 ${Math.max(11, Math.floor(cs * 0.25))}px -apple-system, "Microsoft YaHei", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.strokeStyle = "rgba(8, 15, 29, 0.85)";
+      ctx.lineWidth = 3;
+      for (const ft of game.floatingTexts) {
+        ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+        ctx.strokeText(ft.text, ft.x * cs, ft.y * cs);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x * cs, ft.y * cs);
+      }
+      ctx.restore();
+    }
+
+    // 11. Gate hit vignette border pulse
+    if (game.gateFlash > 0) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(248, 113, 113, ${(game.gateFlash * 0.72).toFixed(2)})`;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, this.boardW - 6, this.boardH - 6);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawRangeRing(ctx, cx, cy, radius, valid) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = valid ? COLORS.rangeRing : "rgba(239, 68, 68, 0.14)";
+    ctx.fill();
+    ctx.strokeStyle = valid ? COLORS.rangeStroke : "rgba(239, 68, 68, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawSpecialCell(ctx, col, row, accent, glow, label, pulse) {
+    const cs = this.cellSize;
+    const x = col * cs;
+    const y = row * cs;
+
+    ctx.fillStyle = glow;
+    ctx.fillRect(x + 2, y + 2, cs - 4, cs - 4);
+
+    ctx.save();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 3, y + 3, cs - 6, cs - 6);
+
+    ctx.globalAlpha = 0.25 + pulse * 0.4;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x + 6, y + 6, cs - 12, cs - 12);
+    ctx.restore();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = `700 ${Math.max(10, Math.floor(cs * 0.26))}px -apple-system, "Microsoft YaHei", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x + cs / 2, y + cs / 2);
+  }
+
+  drawPath(ctx, path, color, width, dashOffset) {
+    const cs = this.cellSize;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -dashOffset;
+    ctx.beginPath();
+    for (let i = 0; i < path.length; i++) {
+      const px = (path[i].col + 0.5) * cs;
+      const py = (path[i].row + 0.5) * cs;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawPathChevrons(ctx, path, elapsed) {
+    if (path.length < 3) return;
+    const cs = this.cellSize;
+    const step = Math.max(2, Math.floor(path.length / 4));
+    const phase = this.reducedMotion ? 0.5 : (elapsed * 1.1) % 1;
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.72)";
+    ctx.lineWidth = Math.max(1.4, cs * 0.045);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    for (let i = 0; i < path.length - 1; i += step) {
+      const a = path[i];
+      const b = path[i + 1];
+      const x = (a.col + (b.col - a.col) * phase + 0.5) * cs;
+      const y = (a.row + (b.row - a.row) * phase + 0.5) * cs;
+      const angle = Math.atan2(b.row - a.row, b.col - a.col);
+      const sz = Math.max(3.5, cs * 0.11);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(-sz * 0.6, -sz * 0.7);
+      ctx.lineTo(sz * 0.5, 0);
+      ctx.lineTo(-sz * 0.6, sz * 0.7);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  drawGuideTarget(ctx, cell, step, label, elapsed) {
+    const cs = this.cellSize;
+    const x = cell.col * cs;
+    const y = cell.row * cs;
+    const wave = this.reducedMotion ? 0.6 : (Math.sin(elapsed * 5.2) + 1) * 0.5;
+    const color = step === "tower" ? "#38bdf8" : "#fbbf24";
+    const fill = step === "tower"
+      ? `rgba(56, 189, 248, ${(0.14 + wave * 0.16).toFixed(2)})`
+      : `rgba(251, 191, 36, ${(0.14 + wave * 0.16).toFixed(2)})`;
+
+    ctx.save();
+    ctx.fillStyle = fill;
+    ctx.fillRect(x + 2, y + 2, cs - 4, cs - 4);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([5, 3]);
+    ctx.lineDashOffset = this.reducedMotion ? 0 : -elapsed * 18;
+    ctx.strokeRect(x + 3, y + 3, cs - 6, cs - 6);
+    ctx.restore();
+
+    if (label) {
+      this.drawCellBadge(
+        ctx,
+        cell.col,
+        cell.row,
+        label,
+        step === "tower" ? "#0369a1" : "#92400e",
+        "#f8fafc"
+      );
+    }
+  }
+
+  drawCellBadge(ctx, col, row, text, bgColor, textColor) {
+    const cs = this.cellSize;
+    ctx.save();
+    const fontSize = Math.max(10, Math.min(12, Math.floor(cs * 0.25)));
+    ctx.font = `700 ${fontSize}px -apple-system, "Microsoft YaHei", sans-serif`;
+    const metrics = ctx.measureText(text);
+    const padX = 7;
+    const bw = Math.ceil(metrics.width + padX * 2);
+    const bh = fontSize + 8;
+
+    let cx = (col + 0.5) * cs;
+    cx = Math.max(bw / 2 + 4, Math.min(this.boardW - bw / 2 - 4, cx));
+    let by = row * cs - bh - 4;
+    if (by < 4) {
+      by = (row + 1) * cs + 4;
+    }
+
+    const bx = cx - bw / 2;
+    ctx.fillStyle = bgColor;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(bx, by, bw, bh, 6);
+    } else {
+      const r = 6;
+      ctx.moveTo(bx + r, by);
+      ctx.lineTo(bx + bw - r, by);
+      ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + r);
+      ctx.lineTo(bx + bw, by + bh - r);
+      ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - r, by + bh);
+      ctx.lineTo(bx + r, by + bh);
+      ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - r);
+      ctx.lineTo(bx, by + r);
+      ctx.quadraticCurveTo(bx, by, bx + r, by);
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.strokeStyle = "rgba(248, 250, 252, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = textColor;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, cx, by + bh / 2);
+    ctx.restore();
+  }
+
+  drawRockTile(ctx, col, row) {
+    const cs = this.cellSize;
+    const pad = Math.max(3, Math.floor(cs * 0.08));
+    const x = col * cs + pad;
+    const y = row * cs + pad;
+    const w = cs - pad * 2;
+    const h = cs - pad * 2;
+
+    ctx.save();
+    ctx.fillStyle = COLORS.rockFill;
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.2, y);
+    ctx.lineTo(x + w * 0.85, y + h * 0.08);
+    ctx.lineTo(x + w, y + h * 0.72);
+    ctx.lineTo(x + w * 0.76, y + h);
+    ctx.lineTo(x + w * 0.14, y + h * 0.92);
+    ctx.lineTo(x, y + h * 0.32);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = COLORS.rockTop;
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.24, y + h * 0.12);
+    ctx.lineTo(x + w * 0.76, y + h * 0.18);
+    ctx.lineTo(x + w * 0.65, y + h * 0.5);
+    ctx.lineTo(x + w * 0.18, y + h * 0.45);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = COLORS.rockStroke;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawWallTile(ctx, col, row, isTowerBase, scale = 1) {
+    const cs = this.cellSize;
+    const pad = Math.max(3, Math.floor(cs * 0.08));
+    const cx = (col + 0.5) * cs;
+    const cy = (row + 0.5) * cs;
+    const w = cs - pad * 2;
+    const h = cs - pad * 2;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (scale !== 1) ctx.scale(scale, scale);
+
+    const x = -w / 2;
+    const y = -h / 2;
+
+    ctx.fillStyle = isTowerBase ? COLORS.towerBase : COLORS.wallFill;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.fillStyle = isTowerBase ? "#274c77" : COLORS.wallTop;
+    ctx.fillRect(x + 2, y + 2, w - 4, Math.max(4, h * 0.35));
+
+    ctx.strokeStyle = isTowerBase ? COLORS.towerRing : COLORS.wallStroke;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.restore();
+  }
+
+  drawTower(ctx, tower, scale = 1) {
+    const cs = this.cellSize;
+    const cx = tower.x * cs;
+    const cy = tower.y * cs;
+    const radius = cs * 0.24;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (scale !== 1) ctx.scale(scale, scale);
+
+    ctx.fillStyle = "#0ea5e9";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#e0f2fe";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.rotate(tower.angle);
+    const recoilOffset = tower.recoil * cs * 0.08;
+    ctx.fillStyle = COLORS.towerBarrel;
+    ctx.fillRect(-recoilOffset, -cs * 0.065, cs * 0.32, cs * 0.13);
+
+    ctx.fillStyle = "#0369a1";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  drawEnemy(ctx, enemy) {
+    const cs = this.cellSize;
+    const cx = enemy.x * cs;
+    const cy = enemy.y * cs;
+    const r = cs * (enemy.radiusScale || 0.24);
+    const fill = enemy.hitFlash > 0 ? "#ffffff" : enemy.color;
+
+    ctx.save();
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 1.6;
+
+    if (enemy.shape === "diamond") {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r * 1.15);
+      ctx.lineTo(cx + r * 1.05, cy);
+      ctx.lineTo(cx, cy + r * 1.15);
+      ctx.lineTo(cx - r * 1.05, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (enemy.shape === "hex" || enemy.shape === "boss") {
+      const sides = enemy.shape === "boss" ? 8 : 6;
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const a = (Math.PI * 2 * i) / sides - Math.PI / 2;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner armor emblem
+      ctx.strokeStyle = enemy.shape === "boss" ? "#fef08a" : "#e9d5ff";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.48, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // HP bar
+    const bw = cs * (enemy.shape === "boss" ? 0.78 : 0.58);
+    const bh = enemy.shape === "boss" ? 5 : 4;
+    const bx = cx - bw / 2;
+    const by = cy - r - 8;
+    const ratio = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = ratio > 0.45 ? "#4ade80" : "#f87171";
+    ctx.fillRect(bx, by, bw * ratio, bh);
+
+    ctx.restore();
+  }
+}
+
+// ===== input.js =====
+const TOUCH_DRAG_OFFSET_Y = -44;
+
+/**
+ * Handles drag-and-drop from tile tray to board (with finger-lift offset on touch),
+ * tap-select + tap-board, tower range inspection, audio gesture unlock, and
+ * keyboard shortcuts (1: wall, 2: tower, Space: primary action, P/Esc: pause,
+ * M: mute, R: restart).
+ */
+class InputController {
+  constructor({ canvas, trayButtons, dragGhost, game, renderer, audio, onChange, onToggleMute }) {
+    this.canvas = canvas;
+    this.trayButtons = trayButtons;
+    this.dragGhost = dragGhost;
+    this.game = game;
+    this.renderer = renderer;
+    this.audio = audio;
+    this.onChange = onChange;
+    this.onToggleMute = onToggleMute;
+
+    this.selectedTool = "wall";
+    this.draggingTool = null;
+    this.dragPointerId = null;
+    this.dragPointerType = "mouse";
+    this.dragMoved = false;
+    this.dragStart = { x: 0, y: 0 };
+    this.hoverCell = null;
+    this.preview = null;
+    this.lastPreviewKey = "";
+
+    this.bindEvents();
+  }
+
+  get activeTool() {
+    return this.draggingTool || this.selectedTool;
+  }
+
+  getInteractionState() {
+    return {
+      selectedTool: this.selectedTool,
+      draggingTool: this.draggingTool,
+      activeTool: this.activeTool,
+      hoverCell: this.hoverCell,
+      preview: this.preview,
+    };
+  }
+
+  clearPreview() {
+    this.draggingTool = null;
+    this.dragPointerId = null;
+    this.dragPointerType = "mouse";
+    this.dragMoved = false;
+    this.hoverCell = null;
+    this.preview = null;
+    this.lastPreviewKey = "";
+    this.hideGhost();
+  }
+
+  selectTool(tool) {
+    this.selectedTool = tool;
+    this.lastPreviewKey = "";
+    this.updatePreviewAtCurrentHover();
+    this.onChange();
+  }
+
+  getDragTargetPoint(clientX, clientY, pointerType) {
+    const offsetY = pointerType === "touch" ? TOUCH_DRAG_OFFSET_Y : 0;
+    return { x: clientX, y: clientY + offsetY };
+  }
+
+  updatePreviewAt(clientX, clientY) {
+    if (!this.game.isPlaying) {
+      this.hoverCell = null;
+      this.preview = null;
+      this.lastPreviewKey = "";
+      return;
+    }
+    const cell = this.renderer.clientToCell(clientX, clientY);
+    this.hoverCell = cell;
+    if (cell && this.activeTool) {
+      const key = `${cell.col},${cell.row}|${this.activeTool}|${this.game.gridVersion}|${this.game.gold}|${this.game.enemies.length}`;
+      if (key !== this.lastPreviewKey) {
+        this.lastPreviewKey = key;
+        this.preview = this.game.evaluatePlacement(this.activeTool, cell.col, cell.row);
+      }
+    } else {
+      this.preview = null;
+      this.lastPreviewKey = "";
+    }
+  }
+
+  updatePreviewAtCurrentHover() {
+    if (this.game.isPlaying && this.hoverCell && this.activeTool) {
+      const key = `${this.hoverCell.col},${this.hoverCell.row}|${this.activeTool}|${this.game.gridVersion}|${this.game.gold}|${this.game.enemies.length}`;
+      if (key !== this.lastPreviewKey) {
+        this.lastPreviewKey = key;
+        this.preview = this.game.evaluatePlacement(
+          this.activeTool,
+          this.hoverCell.col,
+          this.hoverCell.row
+        );
+      }
+    } else {
+      this.preview = null;
+      this.lastPreviewKey = "";
+    }
+  }
+
+  showGhost(tool, x, y) {
+    const baseLabel =
+      tool === "wall" ? `绕路块 · ${COSTS.wall}金` : `哨戒塔 · ${COSTS.tower}金`;
+    let text = baseLabel;
+    let state = "idle";
+
+    if (this.hoverCell && this.preview) {
+      if (this.preview.valid) {
+        state = "valid";
+        const curLen = this.game.path ? this.game.path.length : 0;
+        const nextLen = this.preview.path ? this.preview.path.length : curLen;
+        const delta = nextLen - curLen;
+        if (delta > 0) {
+          text = `${tool === "wall" ? "绕路块" : "哨戒塔"} · 路线 +${delta}`;
+        } else {
+          text = tool === "wall" ? "松手放置绕路块" : "松手部署哨戒塔";
+        }
+      } else {
+        state = "invalid";
+        text = this.preview.reason || "此处不可建造";
+      }
+    }
+
+    this.dragGhost.textContent = text;
+    this.dragGhost.dataset.tool = tool;
+    this.dragGhost.dataset.state = state;
+    const clampedX = Math.max(64, Math.min(window.innerWidth - 64, x));
+    const clampedY = Math.max(46, Math.min(window.innerHeight - 24, y));
+    this.dragGhost.style.left = `${clampedX}px`;
+    this.dragGhost.style.top = `${clampedY}px`;
+    this.dragGhost.hidden = false;
+  }
+
+  hideGhost() {
+    this.dragGhost.hidden = true;
+    this.dragGhost.dataset.state = "idle";
+  }
+
+  unlockAudio() {
+    if (this.audio) {
+      this.audio.unlock();
+    }
+  }
+
+  bindEvents() {
+    window.addEventListener("pointerdown", () => this.unlockAudio(), { passive: true });
+    window.addEventListener("blur", () => {
+      if (this.draggingTool || this.hoverCell) {
+        this.clearPreview();
+        this.onChange();
+      }
+    });
+
+    // 1. Tray buttons: drag-to-canvas and tap-to-select
+    for (const btn of this.trayButtons) {
+      btn.addEventListener("pointerdown", (e) => {
+        this.unlockAudio();
+        if (!this.game.isPlaying) return;
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        const tool = btn.dataset.tool;
+        if (!tool) return;
+        e.preventDefault();
+        this.selectedTool = tool;
+        this.draggingTool = tool;
+        this.dragPointerId = e.pointerId;
+        this.dragPointerType = e.pointerType || "mouse";
+        this.dragMoved = false;
+        this.dragStart = { x: e.clientX, y: e.clientY };
+        this.lastPreviewKey = "";
+        this.onChange();
+      });
+    }
+
+    // 2. Window pointermove / pointerup for active drag
+    window.addEventListener("pointermove", (e) => {
+      if (this.draggingTool && e.pointerId === this.dragPointerId) {
+        if (!this.game.isPlaying) {
+          this.clearPreview();
+          this.onChange();
+          return;
+        }
+        const dist = Math.hypot(
+          e.clientX - this.dragStart.x,
+          e.clientY - this.dragStart.y
+        );
+        if (dist > 8) {
+          this.dragMoved = true;
+        }
+        if (this.dragMoved) {
+          const target = this.getDragTargetPoint(
+            e.clientX,
+            e.clientY,
+            this.dragPointerType
+          );
+          this.updatePreviewAt(target.x, target.y);
+          this.showGhost(this.draggingTool, target.x, target.y);
+          this.onChange();
+        }
+      }
+    });
+
+    const finishDrag = (e) => {
+      if (!this.draggingTool || e.pointerId !== this.dragPointerId) return;
+      const tool = this.draggingTool;
+      const wasDragged = this.dragMoved;
+      const pointerType = this.dragPointerType;
+      this.draggingTool = null;
+      this.dragPointerId = null;
+      this.dragPointerType = "mouse";
+      this.dragMoved = false;
+      this.hideGhost();
+
+      if (wasDragged && this.game.isPlaying && e.type !== "pointercancel") {
+        const target = this.getDragTargetPoint(e.clientX, e.clientY, pointerType);
+        const cell = this.renderer.clientToCell(target.x, target.y);
+        if (cell) {
+          this.game.placeTile(tool, cell.col, cell.row);
+        }
+        this.hoverCell = null;
+        this.preview = null;
+        this.lastPreviewKey = "";
+      }
+      this.onChange();
+    };
+
+    window.addEventListener("pointerup", finishDrag);
+    window.addEventListener("pointercancel", finishDrag);
+
+    // 3. Direct hover & tap/click on canvas
+    this.canvas.addEventListener("pointermove", (e) => {
+      if (this.draggingTool || !this.game.isPlaying) return;
+      if (e.pointerType === "mouse") {
+        this.updatePreviewAt(e.clientX, e.clientY);
+        this.onChange();
+      }
+    });
+
+    this.canvas.addEventListener("pointerleave", () => {
+      if (this.draggingTool) return;
+      this.hoverCell = null;
+      this.preview = null;
+      this.lastPreviewKey = "";
+      this.onChange();
+    });
+
+    this.canvas.addEventListener("pointerdown", (e) => {
+      this.unlockAudio();
+      if (this.draggingTool || !this.game.isPlaying) return;
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      e.preventDefault();
+      const cell = this.renderer.clientToCell(e.clientX, e.clientY);
+      if (!cell || !this.selectedTool) return;
+
+      // Tap existing tower to inspect its firing range cleanly
+      if (this.game.grid[cell.row][cell.col] === TILE_TOWER) {
+        const inspected = this.game.inspectTowerAt(cell.col, cell.row);
+        if (inspected) {
+          this.game.playSound("uiClick");
+          this.game.setToast(
+            `哨戒塔 · 射程 ${inspected.range.toFixed(1)} 格 · 伤害 ${inspected.damage}`,
+            "info",
+            2.2
+          );
+        }
+        this.onChange();
+        return;
+      }
+
+      const placed = this.game.placeTile(this.selectedTool, cell.col, cell.row);
+      this.lastPreviewKey = "";
+      if (placed && this.game.getGuideState()?.step === "tower" && this.selectedTool === "wall") {
+        // Gently auto-switch selection to tower during onboarding step 2 for 1-tap flow
+        this.selectedTool = "tower";
+      }
+      if (e.pointerType === "mouse") {
+        this.updatePreviewAt(e.clientX, e.clientY);
+      } else {
+        this.hoverCell = null;
+        this.preview = null;
+      }
+      this.onChange();
+    });
+
+    // 4. Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (e.repeat) return;
+      this.unlockAudio();
+      if (e.key === "1" && this.game.isPlaying) {
+        this.selectTool("wall");
+      } else if (e.key === "2" && this.game.isPlaying) {
+        this.selectTool("tower");
+      } else if (e.code === "Space") {
+        e.preventDefault();
+        if (this.game.status === "title") {
+          this.game.startGame(this.game.levelIndex);
+          this.clearPreview();
+          this.onChange();
+        } else if (this.game.status === "prep") {
+          this.game.startNextWave();
+          this.onChange();
+        } else if (this.game.status === "paused") {
+          this.game.togglePause();
+          this.onChange();
+        } else if (this.game.status === "level_won") {
+          this.clearPreview();
+          this.game.advanceToNextLevel();
+          this.onChange();
+        } else if (this.game.status === "campaign_won") {
+          this.clearPreview();
+          this.game.startGame(0);
+          this.onChange();
+        } else if (this.game.status === "lost") {
+          this.clearPreview();
+          this.game.restartLevel();
+          this.onChange();
+        }
+      } else if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+        if (this.game.isPlaying || this.game.status === "paused") {
+          e.preventDefault();
+          this.clearPreview();
+          this.game.togglePause();
+          this.onChange();
+        }
+      } else if (e.key === "m" || e.key === "M") {
+        if (this.onToggleMute) {
+          this.onToggleMute();
+        }
+      } else if (e.key === "r" || e.key === "R") {
+        if (this.game.status !== "title") {
+          this.clearPreview();
+          this.game.restartLevel();
+          this.onChange();
+        }
+      }
+    });
+  }
+}
+
+// ===== main.js =====
+const canvas = document.getElementById("board");
+const boardStage = document.getElementById("boardStage");
+const dragGhost = document.getElementById("dragGhost");
+
+const elLevelBadge = document.getElementById("levelBadge");
+const elAppVersion = document.getElementById("appVersion");
+const elStartVersion = document.getElementById("startVersion");
+const elWave = document.getElementById("hudWave");
+const elHp = document.getElementById("hudHp");
+const elGold = document.getElementById("hudGold");
+const elPathLen = document.getElementById("hudPathLen");
+const elScore = document.getElementById("score");
+const elBestScore = document.getElementById("bestScore");
+const elToast = document.getElementById("toast");
+
+const btnMute = document.getElementById("btnMute");
+const btnPause = document.getElementById("btnPause");
+const btnSpeed = document.getElementById("btnSpeed");
+const btnRestart = document.getElementById("btnRestart");
+const btnWave = document.getElementById("btnWave");
+const trayButtons = Array.from(document.querySelectorAll(".tile-card"));
+
+// Start overlay elements
+const startOverlay = document.getElementById("startOverlay");
+const startBestScore = document.getElementById("startBestScore");
+const startClearedCount = document.getElementById("startClearedCount");
+const levelSelector = document.getElementById("levelSelector");
+const startLevelInfo = document.getElementById("startLevelInfo");
+const btnStartGame = document.getElementById("btnStartGame");
+
+// Pause overlay elements
+const pauseOverlay = document.getElementById("pauseOverlay");
+const pauseSummary = document.getElementById("pauseSummary");
+const btnResume = document.getElementById("btnResume");
+const btnPauseRestart = document.getElementById("btnPauseRestart");
+const btnPauseTitle = document.getElementById("btnPauseTitle");
+
+// Result overlay elements
+const resultOverlay = document.getElementById("resultOverlay");
+const resultBadge = document.getElementById("resultBadge");
+const resultNewBest = document.getElementById("resultNewBest");
+const resultTitle = document.getElementById("resultTitle");
+const resultScore = document.getElementById("resultScore");
+const resultBest = document.getElementById("resultBest");
+const resultKills = document.getElementById("resultKills");
+const resultPath = document.getElementById("resultPath");
+const resultSummary = document.getElementById("resultSummary");
+const btnNextLevel = document.getElementById("btnNextLevel");
+const btnOverlayRestart = document.getElementById("btnOverlayRestart");
+const btnResultTitle = document.getElementById("btnResultTitle");
+
+const storage = new ProgressStorage(LEVELS.length);
+const audio = new SoundManager(storage.isMuted());
+const game = new PathDefenderGame({ storage, audio });
+const renderer = new BoardRenderer(canvas);
+
+const versionLabel = `v${APP_VERSION}`;
+document.documentElement.dataset.version = APP_VERSION;
+if (elAppVersion) elAppVersion.textContent = versionLabel;
+if (elStartVersion) elStartVersion.textContent = versionLabel;
+
+let lastHudKey = "";
+let lastLevelGridKey = "";
+
+function renderLevelSelector() {
+  const maxUnlocked = storage.getMaxUnlockedLevel();
+  const cleared = storage.getClearedLevels();
+  const gridKey = `${game.levelIndex}|${maxUnlocked}|${cleared.join(",")}`;
+  if (gridKey === lastLevelGridKey) return;
+  lastLevelGridKey = gridKey;
+
+  levelSelector.innerHTML = "";
+  LEVELS.forEach((lvl, idx) => {
+    const unlocked = storage.isLevelUnlocked(lvl.id);
+    const isCleared = storage.isLevelCleared(lvl.id);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "level-btn";
+    btn.dataset.levelIndex = String(idx);
+    if (idx === game.levelIndex) btn.classList.add("is-selected");
+    if (!unlocked) {
+      btn.classList.add("is-locked");
+      btn.disabled = true;
+    }
+
+    const statusText = isCleared ? "已通关" : unlocked ? "可挑战" : "未解锁";
+    btn.innerHTML =
+      `<span class="level-btn-top"><span>第 ${lvl.id} 关</span><span class="level-status-tag">${statusText}</span></span>` +
+      `<span class="level-btn-sub">${lvl.name} · ${lvl.waves.length}波</span>`;
+
+    btn.addEventListener("click", () => {
+      if (game.selectLevel(idx)) {
+        lastHudKey = "";
+        syncUI();
+      }
+    });
+    levelSelector.appendChild(btn);
+  });
+}
+
+function toggleMute() {
+  const muted = audio.toggleMute();
+  storage.setMuted(muted);
+  lastHudKey = "";
+  syncUI();
+}
+
+function syncUI() {
+  const interaction = input.getInteractionState();
+  const guide = game.getGuideState();
+  const guideStep = guide ? guide.step : "";
+  const pathLen = game.path ? game.path.length : 0;
+  let pathText = `${pathLen}格`;
+  if (
+    game.isPlaying &&
+    interaction.preview &&
+    interaction.preview.valid &&
+    interaction.preview.path
+  ) {
+    const pLen = interaction.preview.path.length;
+    if (pLen !== pathLen) {
+      pathText = `${pathLen}→${pLen}格`;
+    }
+  }
+
+  const totalWaves = game.waves.length;
+  const displayWave = Math.min(game.waveIndex + 1, totalWaves);
+  const hudKey = [
+    game.level.id,
+    displayWave,
+    totalWaves,
+    game.hp,
+    game.gold,
+    game.score,
+    game.bestScore,
+    pathText,
+    game.status,
+    game.speedMultiplier,
+    audio.muted ? "m" : "s",
+    interaction.selectedTool,
+    interaction.draggingTool || "",
+    guideStep,
+    game.toast.text,
+    game.toast.tone,
+    game.enemies.length,
+    game.spawnQueue.length,
+    storage.getMaxUnlockedLevel(),
+    storage.getClearedLevels().length,
+  ].join("|");
+
+  if (hudKey === lastHudKey) return;
+  lastHudKey = hudKey;
+
+  elLevelBadge.textContent = `第${game.level.id}关`;
+  elWave.textContent = `${displayWave}/${totalWaves}`;
+  elHp.textContent = `${game.hp}`;
+  elGold.textContent = `${game.gold}`;
+  elPathLen.textContent = pathText;
+  elScore.textContent = `${game.score}`;
+  elBestScore.textContent = `${game.bestScore}`;
+
+  elToast.textContent = game.toast.text;
+  elToast.dataset.tone = game.toast.tone;
+
+  // Mute button
+  btnMute.textContent = audio.muted ? "🔇" : "🔊";
+  btnMute.setAttribute("aria-pressed", audio.muted ? "true" : "false");
+  btnMute.classList.toggle("is-muted", audio.muted);
+
+  // Pause & Speed & Restart buttons
+  btnPause.disabled = !(game.isPlaying || game.status === "paused");
+  btnPause.textContent = game.status === "paused" ? "继续" : "暂停";
+  btnPause.classList.toggle("is-active", game.status === "paused");
+
+  btnSpeed.textContent = `${game.speedMultiplier}×`;
+  btnSpeed.classList.toggle("is-active", game.speedMultiplier > 1);
+  btnRestart.disabled = game.status === "title";
+
+  // Tray cards + non-blocking onboarding pulse
+  for (const btn of trayButtons) {
+    const tool = btn.dataset.tool;
+    const cost = COSTS[tool] || 0;
+    const affordable = game.isPlaying && game.gold >= cost;
+    btn.classList.toggle("is-selected", interaction.selectedTool === tool);
+    btn.classList.toggle("is-dragging", interaction.draggingTool === tool);
+    btn.classList.toggle("is-disabled", !affordable);
+    btn.classList.toggle("is-guide-pulse", affordable && guideStep === tool);
+  }
+
+  // Wave action button
+  btnWave.classList.toggle("is-guide-pulse", guideStep === "wave" && game.status === "prep");
+  if (game.status === "title") {
+    btnWave.disabled = true;
+    btnWave.textContent = "等待开局";
+  } else if (game.status === "prep") {
+    btnWave.disabled = false;
+    btnWave.textContent = `开始第 ${displayWave} 波`;
+  } else if (game.status === "wave") {
+    btnWave.disabled = true;
+    const left = game.spawnQueue.length + game.enemies.length;
+    btnWave.textContent = `迎战中 (${left})`;
+  } else if (game.status === "paused") {
+    btnWave.disabled = false;
+    btnWave.textContent = "继续战斗";
+  } else if (game.status === "level_won" || game.status === "campaign_won") {
+    btnWave.disabled = true;
+    btnWave.textContent = "已守住";
+  } else {
+    btnWave.disabled = true;
+    btnWave.textContent = "城门失守";
+  }
+
+  // Start overlay
+  if (game.status === "title") {
+    startOverlay.hidden = false;
+    startBestScore.textContent = String(game.bestScore);
+    startClearedCount.textContent = `${storage.getClearedLevels().length}/${LEVELS.length}`;
+    startLevelInfo.textContent = `第 ${game.level.id} 关 · ${game.level.name}（${game.waves.length} 波 · ${game.level.subtitle}）`;
+    btnStartGame.textContent = `开始第 ${game.level.id} 关`;
+    renderLevelSelector();
+  } else {
+    startOverlay.hidden = true;
+  }
+
+  // Pause overlay
+  if (game.status === "paused") {
+    pauseOverlay.hidden = false;
+    pauseSummary.textContent = `第 ${game.level.id} 关 · ${game.level.name} · 第 ${displayWave}/${totalWaves} 波`;
+  } else {
+    pauseOverlay.hidden = true;
+  }
+
+  // Result overlay
+  if (game.isResultScreen) {
+    resultOverlay.hidden = false;
+    resultOverlay.dataset.outcome = game.status;
+    resultScore.textContent = String(game.score);
+    resultBest.textContent = String(game.bestScore);
+    resultKills.textContent = String(game.levelKills);
+    resultPath.textContent = `${game.maxPathLen}格`;
+    resultNewBest.hidden = !(game.newBestAchieved && game.score > 0);
+
+    if (game.status === "level_won") {
+      const nextLvl = LEVELS[game.levelIndex + 1];
+      resultBadge.textContent = `第 ${game.level.id} 关通过`;
+      resultTitle.textContent = `守住「${game.level.name}」！`;
+      resultSummary.textContent = `剩余血量 ${game.hp}/${game.maxHp} · 已解锁第 ${nextLvl.id} 关「${nextLvl.name}」`;
+      btnNextLevel.hidden = false;
+      btnNextLevel.textContent = `进入第 ${nextLvl.id} 关`;
+      btnOverlayRestart.className = "btn-secondary btn-overlay";
+      btnOverlayRestart.textContent = "重玩本关";
+    } else if (game.status === "campaign_won") {
+      resultBadge.textContent = "全关卡通关";
+      resultTitle.textContent = "王城大捷！";
+      resultSummary.textContent = `累计击杀 ${game.totalKills} 名敌军，剩余血量 ${game.hp}/${game.maxHp}`;
+      btnNextLevel.hidden = true;
+      btnOverlayRestart.className = "btn-primary btn-overlay";
+      btnOverlayRestart.textContent = "从第 1 关再战";
+    } else {
+      resultBadge.textContent = "防线告破";
+      resultTitle.textContent = "城门失守";
+      resultSummary.textContent = `止步第 ${game.level.id} 关第 ${displayWave}/${totalWaves} 波 · 本关得分 ${game.levelScore}`;
+      btnNextLevel.hidden = true;
+      btnOverlayRestart.className = "btn-primary btn-overlay";
+      btnOverlayRestart.textContent = "重新挑战本关";
+    }
+  } else {
+    resultOverlay.hidden = true;
+  }
+}
+
+const input = new InputController({
+  canvas,
+  trayButtons,
+  dragGhost,
+  game,
+  renderer,
+  audio,
+  onChange: () => syncUI(),
+  onToggleMute: toggleMute,
+});
+
+function handleResize() {
+  const rect = boardStage.getBoundingClientRect();
+  renderer.resize(rect.width - 8, rect.height - 8);
+}
+
+function handleRestart() {
+  input.clearPreview();
+  if (game.status === "campaign_won") {
+    game.startGame(0);
+  } else {
+    game.restartLevel();
+  }
+  lastHudKey = "";
+  syncUI();
+}
+
+function handleReturnTitle() {
+  input.clearPreview();
+  game.returnToTitle();
+  lastHudKey = "";
+  lastLevelGridKey = "";
+  syncUI();
+}
+
+btnMute.addEventListener("click", () => {
+  audio.unlock();
+  toggleMute();
+});
+
+btnPause.addEventListener("click", () => {
+  audio.unlock();
+  input.clearPreview();
+  game.togglePause();
+  syncUI();
+});
+
+btnSpeed.addEventListener("click", () => {
+  audio.unlock();
+  game.toggleSpeed();
+  syncUI();
+});
+
+btnRestart.addEventListener("click", () => {
+  audio.unlock();
+  handleRestart();
+});
+
+btnWave.addEventListener("click", () => {
+  audio.unlock();
+  if (game.status === "paused") {
+    game.togglePause();
+    syncUI();
+    return;
+  }
+  if (game.startNextWave()) {
+    syncUI();
+  }
+});
+
+btnStartGame.addEventListener("click", () => {
+  audio.unlock();
+  input.clearPreview();
+  game.startGame(game.levelIndex);
+  lastHudKey = "";
+  syncUI();
+});
+
+btnResume.addEventListener("click", () => {
+  audio.unlock();
+  game.togglePause();
+  syncUI();
+});
+
+btnPauseRestart.addEventListener("click", () => {
+  audio.unlock();
+  handleRestart();
+});
+
+btnPauseTitle.addEventListener("click", () => {
+  audio.unlock();
+  handleReturnTitle();
+});
+
+btnNextLevel.addEventListener("click", () => {
+  audio.unlock();
+  input.clearPreview();
+  game.advanceToNextLevel();
+  lastHudKey = "";
+  syncUI();
+});
+
+btnOverlayRestart.addEventListener("click", () => {
+  audio.unlock();
+  handleRestart();
+});
+
+btnResultTitle.addEventListener("click", () => {
+  audio.unlock();
+  handleReturnTitle();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && game.pauseIfActive()) {
+    input.clearPreview();
+    syncUI();
+  }
+});
+
+window.addEventListener("resize", handleResize);
+window.addEventListener("orientationchange", () => {
+  setTimeout(handleResize, 60);
+});
+if (typeof ResizeObserver !== "undefined") {
+  const stageObserver = new ResizeObserver(() => handleResize());
+  stageObserver.observe(boardStage);
+}
+
+handleResize();
+syncUI();
+
+let lastTime = performance.now();
+
+function frame(now) {
+  const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
+  lastTime = now;
+
+  game.update(dt);
+  renderer.render(game, input.getInteractionState());
+  syncUI();
+
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);
+
+// ---- 返回游戏大厅（调用统一出口 window.glBackToLobby） ----
+(function () {
+  var b = document.getElementById("btnBackLobby");
+  if (!b) return;
+  b.addEventListener("click", function () {
+    if (typeof window.glBackToLobby === "function") {
+      window.glBackToLobby();
+      return;
+    }
+    try {
+      window.parent.postMessage({ type: "gl:back-to-lobby" }, "*");
+    } catch (e) {}
+    setTimeout(function () {
+      location.href = "../";
+    }, 120);
+  });
+})();
+})();
+</script>
+<!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->
+<a id="gl-back-lobby" href="../" title="返回游戏大厅" aria-label="返回游戏大厅" style="position:fixed;top:8px;left:8px;z-index:2147483000;display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(15,23,42,.72);color:#fff;font:600 12px/1.4 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);text-decoration:none;white-space:nowrap;cursor:pointer">← 返回游戏大厅</a>
+<script>
+/* gl-back-lobby:v1 —— 返回游戏大厅统一出口。
+   宿主是游戏大厅窗口（iframe）或离线游戏盒时交给宿主关闭游戏；
+   独立页面（站点 / 静态大厅）则回到大厅所在目录。
+   静态大厅用 ?from=lobby 进游戏时，大厅首页在 games/ 的上一级，故走 ../../。 */
+(function () {
+  function lobbyTarget() {
+    try {
+      if (/[?&]from=lobby/.test(location.search || '')) return '../../';
+    } catch (e) {}
+    return '../';
+  }
+  function backToLobby() {
+    try {
+      var w = window.parent;
+      if (w && w !== window) {
+        var fn = null;
+        try {
+          if (typeof w.closeGame === 'function') fn = 'closeGame';
+          else if (typeof w.backToMenu === 'function') fn = 'backToMenu';
+          else if (typeof w.backToLobby === 'function') fn = 'backToLobby';
+        } catch (e) {}
+        if (fn) {
+          try { w[fn](); return; } catch (e2) {}
+        }
+        try { w.postMessage({ type: 'gl:back-to-lobby' }, '*'); } catch (e3) {}
+        setTimeout(function () { location.href = lobbyTarget(); }, 400);
+        return;
+      }
+    } catch (e) {}
+    location.href = lobbyTarget();
+  }
+  var el = document.getElementById('gl-back-lobby');
+  if (el) el.addEventListener('click', function (e) { e.preventDefault(); backToLobby(); });
+  window.glBackToLobby = backToLobby;
+})();
+</script>
+<!-- /gl-back-lobby:v1 -->
+
+</body>
+</html>
