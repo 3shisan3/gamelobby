@@ -1251,6 +1251,9 @@ button:disabled {
 @media (max-width: 410px) and (orientation: portrait) {
   .arena-wrap { height: 116px; }
 }
+/* 结算页两个按钮并排，返回大厅文案不换行 */
+#overlayEnd .modal-btn-row { grid-template-columns: 1fr 1fr; }
+#btnBackLobby { white-space: nowrap; font-size: 13px; padding-left: 6px; padding-right: 6px; }
 
 </style>
 </head>
