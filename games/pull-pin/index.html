@@ -106,6 +106,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0d0705;font-family:
     <h2>🏆 恭喜通关！</h2>
     <p>8 关全部征服，智商 140 实锤！<br>999999+ 人里，你就是那 1%！</p>
     <button class="btn gold" id="btnReplayAll">再玩一遍</button>
+<!-- gl-back-btn:v1 -->
+<div class="gl-back-wrap" style="display:block;width:100%;margin-top:10px;text-align:center"><button type="button" class="btn gold" onclick="glBackToLobby()" style="background:rgba(148,163,184,.22);color:inherit;border:1px solid rgba(148,163,184,.45)">← 返回游戏大厅</button></div>
+<!-- /gl-back-btn:v1 -->
     <button class="btn plain" id="btnBackHome">回到首页</button>
   </div>
 </div>
@@ -998,5 +1001,45 @@ goStart();
 requestAnimationFrame(frame);
 })();
 </script>
+<!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->
+<a id="gl-back-lobby" href="../" title="返回游戏大厅" aria-label="返回游戏大厅" style="position:fixed;bottom:18px;left:10px;z-index:2147483000;display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(15,23,42,.72);color:#fff;font:600 12px/1.4 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);text-decoration:none;white-space:nowrap;cursor:pointer">← 返回游戏大厅</a>
+<script>
+/* gl-back-lobby:v1 —— 返回游戏大厅统一出口。
+   宿主是游戏大厅窗口（iframe）或离线游戏盒时交给宿主关闭游戏；
+   独立页面（站点 / 静态大厅）则回到大厅所在目录。
+   静态大厅用 ?from=lobby 进游戏时，大厅首页在 games/ 的上一级，故走 ../../。 */
+(function () {
+  function lobbyTarget() {
+    try {
+      if (/[?&]from=lobby/.test(location.search || '')) return '../../';
+    } catch (e) {}
+    return '../';
+  }
+  function backToLobby() {
+    try {
+      var w = window.parent;
+      if (w && w !== window) {
+        var fn = null;
+        try {
+          if (typeof w.closeGame === 'function') fn = 'closeGame';
+          else if (typeof w.backToMenu === 'function') fn = 'backToMenu';
+          else if (typeof w.backToLobby === 'function') fn = 'backToLobby';
+        } catch (e) {}
+        if (fn) {
+          try { w[fn](); return; } catch (e2) {}
+        }
+        try { w.postMessage({ type: 'gl:back-to-lobby' }, '*'); } catch (e3) {}
+        setTimeout(function () { location.href = lobbyTarget(); }, 400);
+        return;
+      }
+    } catch (e) {}
+    location.href = lobbyTarget();
+  }
+  var el = document.getElementById('gl-back-lobby');
+  if (el) el.addEventListener('click', function (e) { e.preventDefault(); backToLobby(); });
+  window.glBackToLobby = backToLobby;
+})();
+</script>
+<!-- /gl-back-lobby:v1 -->
 </body>
 </html>

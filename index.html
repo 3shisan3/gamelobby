@@ -735,7 +735,7 @@ function play(id) {
   if (!game) return;
   recent = [id].concat(recent.filter((x) => x !== id)).slice(0, RECENT_MAX);
   saveRecent();
-  location.href = 'games/' + encodeURIComponent(id) + '/index.html';
+  location.href = 'games/' + encodeURIComponent(id) + '/index.html?from=lobby';
 }
 
 function toggleFav(id, ev) {
