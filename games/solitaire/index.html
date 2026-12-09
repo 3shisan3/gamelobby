@@ -126,6 +126,117 @@
     .stat b{font-size:15px}
   }
 </style>
+<!-- gl-progress:v1 进度存档统一出口（勿删本段） -->
+<script>/* gl-progress:v1 游戏 id（注入时写入） */window.__GL_GAME_ID="solitaire";</script>
+<script>
+/* gl-progress:v1 —— 子游戏进度存档，大厅 / 站点 / 离线盒通用。
+   游戏侧只需注册一个存档点：
+     glProgress.bind({
+       snapshot: function(){ return {...} | null | false },   // 当前可续状态；null/false = 无可续内容
+       restore:  function(d){ ... },                          // 用 d 还原并重绘
+       summary:  function(){ return '第 3 关 · 320 分' }       // 大厅卡片与「继续」条显示的摘要
+     });
+   运行时负责：定时/离开页面自动存档、下次打开提示「继续上次进度」、?resume=1 时自动还原。 */
+(function () {
+  'use strict';
+  if (window.glProgress && window.glProgress.__ready) { return; }
+  var V = 1;
+  var GID = window.__GL_GAME_ID || (function () {
+    var m = /\/games\/([^\/]+)\//.exec(location.pathname || '');
+    return m ? m[1] : 'unknown';
+  })();
+  var KEY = 'gl_progress_' + GID;
+  var adapter = null, chip = null, lastSave = 0, bound = false;
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function write(rec) { try { localStorage.setItem(KEY, JSON.stringify(rec)); return true; } catch (e) { return false; } }
+  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function summary() {
+    if (!adapter || typeof adapter.summary !== 'function') return '';
+    try { return String(adapter.summary() || ''); } catch (e) { return ''; }
+  }
+  function snapshot() {
+    if (!adapter || typeof adapter.snapshot !== 'function') return null;
+    try { return adapter.snapshot(); } catch (e) { return null; }
+  }
+  function save(quiet) {
+    if (!adapter) return null;
+    var d = snapshot();
+    if (d === false) { drop(); return null; }
+    if (d === null || d === undefined) return null;
+    var rec = { v: V, t: Date.now(), gid: GID, s: summary(), d: d };
+    if (!write(rec)) return null;
+    lastSave = Date.now();
+    if (quiet !== true) toast('进度已保存，回来可继续');
+    return rec;
+  }
+  function apply(rec) {
+    if (!rec || !adapter || typeof adapter.restore !== 'function') return false;
+    try { adapter.restore(rec.d); } catch (e) { return false; }
+    hideChip();
+    return true;
+  }
+  function toast(msg) {
+    try {
+      var el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:2147483000;' +
+        'padding:7px 14px;border-radius:999px;background:rgba(15,23,42,.9);color:#f8fafc;' +
+        'font:600 12px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(function () { try { el.remove(); } catch (e) {} }, 1800);
+    } catch (e) {}
+  }
+  function hideChip() { if (chip) { try { chip.remove(); } catch (e) {} chip = null; } }
+  function showChip(rec) {
+    if (chip || !document.body) return;
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:2147483001;' +
+      'display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;' +
+      'border-radius:999px;background:rgba(15,23,42,.9);color:#f1f5f9;' +
+      'font:600 13px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,.4);backdrop-filter:blur(8px);white-space:nowrap';
+    var txt = document.createElement('span');
+    txt.textContent = '发现上次进度' + (rec.s ? '：' + rec.s : '');
+    var go = document.createElement('button');
+    go.type = 'button'; go.textContent = '继续';
+    go.style.cssText = 'border:0;border-radius:999px;padding:6px 14px;background:#38bdf8;color:#082f49;' +
+      'font:inherit;cursor:pointer';
+    var no = document.createElement('button');
+    no.type = 'button'; no.textContent = '✕'; no.setAttribute('aria-label', '忽略上次进度');
+    no.style.cssText = 'border:0;background:transparent;color:#94a3b8;font:inherit;cursor:pointer;padding:2px 8px';
+    go.onclick = function () { apply(rec); };
+    no.onclick = function () { hideChip(); };
+    bar.appendChild(txt); bar.appendChild(go); bar.appendChild(no);
+    document.body.appendChild(bar);
+    chip = bar;
+  }
+  function bind(a) {
+    if (!a || typeof a !== 'object') return;
+    adapter = a;
+    bound = true;
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () { if (document.visibilityState !== 'hidden') save(true); }, 20000);
+    var rec = read();
+    if (!rec) return;
+    var resume = /[?&]resume=1/.test(location.search || '');
+    if (resume) { setTimeout(function () { apply(rec); }, 0); return; }
+    if (document.body) showChip(rec); else document.addEventListener('DOMContentLoaded', function () { showChip(rec); });
+  }
+  var timer = null;
+  window.glProgress = {
+    __ready: true, id: GID, key: KEY,
+    bind: bind, save: save, clear: drop, record: read, has: function () { return !!read(); },
+    summary: summary
+  };
+  function flush() { if (bound) save(true); }
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('message', function (e) { if (e && e.data && e.data.type === 'gl:save-progress') flush(); });
+})();
+</script>
+<!-- /gl-progress:v1 -->
 </head>
 <body>
 <div class="wrap">
@@ -772,6 +883,7 @@ $('#btnPause').addEventListener('click', function(){
 });
 $('#btnNew').addEventListener('click', function(){ restart(); });
 $('#btnStart').addEventListener('click', function(){
+  if(window.glProgress) glProgress.clear();
   S.started=true; S.paused=false;
   hideOv(); render(); updateHUD();
 });
@@ -784,6 +896,7 @@ $('#btnRestart3').addEventListener('click', restart);
 $('#btnAgain').addEventListener('click', restart);
 
 function restart(){
+  if(window.glProgress) glProgress.clear();
   newDeck();
   S.started=true; S.paused=false; S.over=false;
   $('#btnPause').textContent='暂停';
@@ -882,6 +995,86 @@ window.__solitaire = {
   start: function(){ S.started=true; hideOv(); },
   auto: autoCollect
 };
+
+/* gl-progress adapter：进度存档（不改玩法） */
+(function(){
+  if(!window.glProgress) return;
+  function isArr(a){ return Object.prototype.toString.call(a)==='[object Array]'; }
+  function okPile(a){
+    if(!isArr(a)) return false;
+    for(var i=0;i<a.length;i++){
+      var v=a[i];
+      if(typeof v!=='number'||v%1!==0||v<0||v>51) return false;
+    }
+    return true;
+  }
+  function okPiles(a,n){
+    if(!isArr(a)||a.length!==n) return false;
+    for(var i=0;i<n;i++){ if(!okPile(a[i])) return false; }
+    return true;
+  }
+  function okFaces(a){
+    if(!isArr(a)||a.length!==52) return false;
+    for(var i=0;i<52;i++){ if(a[i]!==0&&a[i]!==1&&a[i]!==true&&a[i]!==false) return false; }
+    return true;
+  }
+  glProgress.bind({
+    snapshot:function(){
+      if(S.over) return false;       // 已通关：清档
+      if(!S.started) return null;    // 开始页：保留旧档
+      return {
+        st:S.stock.slice(), wa:S.waste.slice(),
+        fo:S.foundations.map(function(p){ return p.slice(); }),
+        ta:S.tableau.map(function(p){ return p.slice(); }),
+        fc:CARDS.map(function(c){ return c.faceUp?1:0; }),
+        mv:S.moves, sec:S.sec, p:S.paused,
+        hi:S.history.slice(-40)
+      };
+    },
+    restore:function(d){
+      if(!d||typeof d!=='object') return;
+      if(!isArr(d.st)||!isArr(d.wa)) return;
+      if(!okPile(d.st)||!okPile(d.wa)) return;
+      if(!okPiles(d.fo,4)||!okPiles(d.ta,7)) return;
+      if(!okFaces(d.fc)) return;
+      var hist=[];
+      if(isArr(d.hi)){
+        for(var i=0;i<d.hi.length;i++){
+          var h=d.hi[i];
+          if(!h||typeof h!=='object') continue;
+          if(!okPile(h.stock)||!okPile(h.waste)) continue;
+          if(!okPiles(h.foundations,4)||!okPiles(h.tableau,7)) continue;
+          if(!okFaces(h.faces)) continue;
+          hist.push({
+            stock:h.stock.slice(), waste:h.waste.slice(),
+            foundations:h.foundations.map(function(p){ return p.slice(); }),
+            tableau:h.tableau.map(function(p){ return p.slice(); }),
+            faces:h.faces.slice(),
+            moves:(typeof h.moves==='number'&&h.moves>=0)?(h.moves|0):0
+          });
+        }
+      }
+      S.stock=d.st.slice(); S.waste=d.wa.slice();
+      S.foundations=d.fo.map(function(p){ return p.slice(); });
+      S.tableau=d.ta.map(function(p){ return p.slice(); });
+      for(var k=0;k<52;k++) CARDS[k].faceUp=!!d.fc[k];
+      S.moves=(typeof d.mv==='number'&&d.mv>=0)?(d.mv|0):0;
+      S.sec=(typeof d.sec==='number'&&d.sec>=0)?(d.sec|0):0;
+      S.history=hist;
+      S.sel=null; S.hint=null; S.focus=-1; S.focusIdx=0;
+      S.started=true; S.over=false; S.paused=false;
+      hideOv();
+      $('#btnPause').textContent='暂停';
+      render(); updateHUD();
+      if(d.p===true){ S.paused=true; $('#btnPause').textContent='继续'; showOv('ovPause'); }
+    },
+    summary:function(){
+      if(!S.started) return '';
+      var done=S.foundations.reduce(function(a,p){ return a+p.length; },0);
+      return '接龙 '+done+'/52 · '+S.moves+'步';
+    }
+  });
+})();
 })();
 </script>
 <!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->

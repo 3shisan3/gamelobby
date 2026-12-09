@@ -182,6 +182,117 @@ kbd{
   .ctrlBtn{font-size:12.5px;}
 }
 </style>
+<!-- gl-progress:v1 进度存档统一出口（勿删本段） -->
+<script>/* gl-progress:v1 游戏 id（注入时写入） */window.__GL_GAME_ID="color-sort";</script>
+<script>
+/* gl-progress:v1 —— 子游戏进度存档，大厅 / 站点 / 离线盒通用。
+   游戏侧只需注册一个存档点：
+     glProgress.bind({
+       snapshot: function(){ return {...} | null | false },   // 当前可续状态；null/false = 无可续内容
+       restore:  function(d){ ... },                          // 用 d 还原并重绘
+       summary:  function(){ return '第 3 关 · 320 分' }       // 大厅卡片与「继续」条显示的摘要
+     });
+   运行时负责：定时/离开页面自动存档、下次打开提示「继续上次进度」、?resume=1 时自动还原。 */
+(function () {
+  'use strict';
+  if (window.glProgress && window.glProgress.__ready) { return; }
+  var V = 1;
+  var GID = window.__GL_GAME_ID || (function () {
+    var m = /\/games\/([^\/]+)\//.exec(location.pathname || '');
+    return m ? m[1] : 'unknown';
+  })();
+  var KEY = 'gl_progress_' + GID;
+  var adapter = null, chip = null, lastSave = 0, bound = false;
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function write(rec) { try { localStorage.setItem(KEY, JSON.stringify(rec)); return true; } catch (e) { return false; } }
+  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function summary() {
+    if (!adapter || typeof adapter.summary !== 'function') return '';
+    try { return String(adapter.summary() || ''); } catch (e) { return ''; }
+  }
+  function snapshot() {
+    if (!adapter || typeof adapter.snapshot !== 'function') return null;
+    try { return adapter.snapshot(); } catch (e) { return null; }
+  }
+  function save(quiet) {
+    if (!adapter) return null;
+    var d = snapshot();
+    if (d === false) { drop(); return null; }
+    if (d === null || d === undefined) return null;
+    var rec = { v: V, t: Date.now(), gid: GID, s: summary(), d: d };
+    if (!write(rec)) return null;
+    lastSave = Date.now();
+    if (quiet !== true) toast('进度已保存，回来可继续');
+    return rec;
+  }
+  function apply(rec) {
+    if (!rec || !adapter || typeof adapter.restore !== 'function') return false;
+    try { adapter.restore(rec.d); } catch (e) { return false; }
+    hideChip();
+    return true;
+  }
+  function toast(msg) {
+    try {
+      var el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:2147483000;' +
+        'padding:7px 14px;border-radius:999px;background:rgba(15,23,42,.9);color:#f8fafc;' +
+        'font:600 12px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(function () { try { el.remove(); } catch (e) {} }, 1800);
+    } catch (e) {}
+  }
+  function hideChip() { if (chip) { try { chip.remove(); } catch (e) {} chip = null; } }
+  function showChip(rec) {
+    if (chip || !document.body) return;
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:2147483001;' +
+      'display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;' +
+      'border-radius:999px;background:rgba(15,23,42,.9);color:#f1f5f9;' +
+      'font:600 13px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,.4);backdrop-filter:blur(8px);white-space:nowrap';
+    var txt = document.createElement('span');
+    txt.textContent = '发现上次进度' + (rec.s ? '：' + rec.s : '');
+    var go = document.createElement('button');
+    go.type = 'button'; go.textContent = '继续';
+    go.style.cssText = 'border:0;border-radius:999px;padding:6px 14px;background:#38bdf8;color:#082f49;' +
+      'font:inherit;cursor:pointer';
+    var no = document.createElement('button');
+    no.type = 'button'; no.textContent = '✕'; no.setAttribute('aria-label', '忽略上次进度');
+    no.style.cssText = 'border:0;background:transparent;color:#94a3b8;font:inherit;cursor:pointer;padding:2px 8px';
+    go.onclick = function () { apply(rec); };
+    no.onclick = function () { hideChip(); };
+    bar.appendChild(txt); bar.appendChild(go); bar.appendChild(no);
+    document.body.appendChild(bar);
+    chip = bar;
+  }
+  function bind(a) {
+    if (!a || typeof a !== 'object') return;
+    adapter = a;
+    bound = true;
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () { if (document.visibilityState !== 'hidden') save(true); }, 20000);
+    var rec = read();
+    if (!rec) return;
+    var resume = /[?&]resume=1/.test(location.search || '');
+    if (resume) { setTimeout(function () { apply(rec); }, 0); return; }
+    if (document.body) showChip(rec); else document.addEventListener('DOMContentLoaded', function () { showChip(rec); });
+  }
+  var timer = null;
+  window.glProgress = {
+    __ready: true, id: GID, key: KEY,
+    bind: bind, save: save, clear: drop, record: read, has: function () { return !!read(); },
+    summary: summary
+  };
+  function flush() { if (bound) save(true); }
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('message', function (e) { if (e && e.data && e.data.type === 'gl:save-progress') flush(); });
+})();
+</script>
+<!-- /gl-progress:v1 -->
 </head>
 <body>
 <div id="app">
@@ -713,6 +824,7 @@ function startLevel(lv, resetScore){
 }
 
 function startGame(){
+  if(window.glProgress) glProgress.clear();
   startLevel(1, true);
   showToast("第 1 关：将同色液体归入同一试管");
 }
@@ -1434,6 +1546,85 @@ state.sealedAnim = new Array(state.tubes.length).fill(0);
 resizeCanvas();
 syncHUD();
 requestAnimationFrame(loop);
+
+/* gl-progress adapter：进度存档（不改玩法） */
+(function(){
+  if(!window.glProgress) return;
+
+  function validTubes(t){
+    if(!Array.isArray(t) || t.length < 2 || t.length > 12) return false;
+    for(var i = 0; i < t.length; i++){
+      var a = t[i];
+      if(!Array.isArray(a) || a.length > CAP) return false;
+      for(var j = 0; j < a.length; j++){
+        if(typeof a[j] !== "number" || a[j] < 0 || a[j] >= PALETTE.length) return false;
+      }
+    }
+    return true;
+  }
+  function validHist(h){
+    var out = [];
+    if(!Array.isArray(h)) return out;
+    for(var i = 0; i < h.length && i < 64; i++){
+      var e = h[i];
+      if(!e || !validTubes(e.tubes)) continue;
+      out.push({
+        tubes: cloneTubes(e.tubes),
+        score: e.score | 0,
+        movesLeft: Math.max(0, e.moves | 0),
+        streak: Math.max(0, e.st | 0)
+      });
+    }
+    return out;
+  }
+
+  glProgress.bind({
+    snapshot: function(){
+      if(state.mode === "clear" || state.mode === "over") return false;
+      if(state.mode !== "play" && state.mode !== "pause") return null;
+      var hist = [];
+      for(var i = 0; i < state.history.length; i++){
+        var h = state.history[i];
+        hist.push({ tubes: cloneTubes(h.tubes), score: h.score, moves: h.movesLeft, st: h.streak });
+      }
+      return {
+        lv: state.level, sc: state.score, mv: state.movesLeft,
+        ud: state.undosLeft, st: state.streak,
+        tubes: cloneTubes(state.tubes), hist: hist
+      };
+    },
+    restore: function(d){
+      if(!d || typeof d !== "object" || !validTubes(d.tubes)) return;
+      var lv = d.lv | 0, sc = d.sc | 0, mv = d.mv | 0, ud = d.ud | 0, st = d.st | 0;
+      if(lv < 1 || lv > 999 || sc < 0 || mv < 0 || mv > 999 || ud < 0 || ud > 99) return;
+
+      state.level = lv;
+      state.score = sc;
+      state.movesLeft = mv;
+      state.undosLeft = ud;
+      state.streak = st;
+      state.tubes = cloneTubes(d.tubes);
+      state.history = validHist(d.hist);
+      state.selected = -1;
+      state.cursor = 0;
+      state.hintPair = null;
+      state.hintTimer = 0;
+      state.pour = null;
+      state.particles = [];
+      state.floaters = [];
+      state.shakes = new Array(state.tubes.length).fill(0);
+      state.sealedAnim = new Array(state.tubes.length).fill(0);
+      state.mode = "play";
+      if(state.score > state.best) state.best = state.score;
+      setOverlay("");
+      computeLayout();
+      syncHUD();
+    },
+    summary: function(){
+      return "第 " + state.level + " 关 · " + state.score + " 分";
+    }
+  });
+})();
 })();
 </script>
 <!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->

@@ -135,6 +135,117 @@
     margin:6px 0 14px; text-shadow:0 0 18px rgba(148,163,184,.4); }
   .p-stats { font-size:14px; color:#cbd5e1; line-height:2; margin-bottom:14px; }
 </style>
+<!-- gl-progress:v1 进度存档统一出口（勿删本段） -->
+<script>/* gl-progress:v1 游戏 id（注入时写入） */window.__GL_GAME_ID="gate-runner";</script>
+<script>
+/* gl-progress:v1 —— 子游戏进度存档，大厅 / 站点 / 离线盒通用。
+   游戏侧只需注册一个存档点：
+     glProgress.bind({
+       snapshot: function(){ return {...} | null | false },   // 当前可续状态；null/false = 无可续内容
+       restore:  function(d){ ... },                          // 用 d 还原并重绘
+       summary:  function(){ return '第 3 关 · 320 分' }       // 大厅卡片与「继续」条显示的摘要
+     });
+   运行时负责：定时/离开页面自动存档、下次打开提示「继续上次进度」、?resume=1 时自动还原。 */
+(function () {
+  'use strict';
+  if (window.glProgress && window.glProgress.__ready) { return; }
+  var V = 1;
+  var GID = window.__GL_GAME_ID || (function () {
+    var m = /\/games\/([^\/]+)\//.exec(location.pathname || '');
+    return m ? m[1] : 'unknown';
+  })();
+  var KEY = 'gl_progress_' + GID;
+  var adapter = null, chip = null, lastSave = 0, bound = false;
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function write(rec) { try { localStorage.setItem(KEY, JSON.stringify(rec)); return true; } catch (e) { return false; } }
+  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function summary() {
+    if (!adapter || typeof adapter.summary !== 'function') return '';
+    try { return String(adapter.summary() || ''); } catch (e) { return ''; }
+  }
+  function snapshot() {
+    if (!adapter || typeof adapter.snapshot !== 'function') return null;
+    try { return adapter.snapshot(); } catch (e) { return null; }
+  }
+  function save(quiet) {
+    if (!adapter) return null;
+    var d = snapshot();
+    if (d === false) { drop(); return null; }
+    if (d === null || d === undefined) return null;
+    var rec = { v: V, t: Date.now(), gid: GID, s: summary(), d: d };
+    if (!write(rec)) return null;
+    lastSave = Date.now();
+    if (quiet !== true) toast('进度已保存，回来可继续');
+    return rec;
+  }
+  function apply(rec) {
+    if (!rec || !adapter || typeof adapter.restore !== 'function') return false;
+    try { adapter.restore(rec.d); } catch (e) { return false; }
+    hideChip();
+    return true;
+  }
+  function toast(msg) {
+    try {
+      var el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:2147483000;' +
+        'padding:7px 14px;border-radius:999px;background:rgba(15,23,42,.9);color:#f8fafc;' +
+        'font:600 12px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(function () { try { el.remove(); } catch (e) {} }, 1800);
+    } catch (e) {}
+  }
+  function hideChip() { if (chip) { try { chip.remove(); } catch (e) {} chip = null; } }
+  function showChip(rec) {
+    if (chip || !document.body) return;
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:2147483001;' +
+      'display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;' +
+      'border-radius:999px;background:rgba(15,23,42,.9);color:#f1f5f9;' +
+      'font:600 13px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,.4);backdrop-filter:blur(8px);white-space:nowrap';
+    var txt = document.createElement('span');
+    txt.textContent = '发现上次进度' + (rec.s ? '：' + rec.s : '');
+    var go = document.createElement('button');
+    go.type = 'button'; go.textContent = '继续';
+    go.style.cssText = 'border:0;border-radius:999px;padding:6px 14px;background:#38bdf8;color:#082f49;' +
+      'font:inherit;cursor:pointer';
+    var no = document.createElement('button');
+    no.type = 'button'; no.textContent = '✕'; no.setAttribute('aria-label', '忽略上次进度');
+    no.style.cssText = 'border:0;background:transparent;color:#94a3b8;font:inherit;cursor:pointer;padding:2px 8px';
+    go.onclick = function () { apply(rec); };
+    no.onclick = function () { hideChip(); };
+    bar.appendChild(txt); bar.appendChild(go); bar.appendChild(no);
+    document.body.appendChild(bar);
+    chip = bar;
+  }
+  function bind(a) {
+    if (!a || typeof a !== 'object') return;
+    adapter = a;
+    bound = true;
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () { if (document.visibilityState !== 'hidden') save(true); }, 20000);
+    var rec = read();
+    if (!rec) return;
+    var resume = /[?&]resume=1/.test(location.search || '');
+    if (resume) { setTimeout(function () { apply(rec); }, 0); return; }
+    if (document.body) showChip(rec); else document.addEventListener('DOMContentLoaded', function () { showChip(rec); });
+  }
+  var timer = null;
+  window.glProgress = {
+    __ready: true, id: GID, key: KEY,
+    bind: bind, save: save, clear: drop, record: read, has: function () { return !!read(); },
+    summary: summary
+  };
+  function flush() { if (bound) save(true); }
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('message', function (e) { if (e && e.data && e.data.type === 'gl:save-progress') flush(); });
+})();
+</script>
+<!-- /gl-progress:v1 -->
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -372,6 +483,7 @@ function startLevel(l) {
   updateHUD();
 }
 function startGame() {
+  if (window.glProgress) glProgress.clear();
   G.score = 0; G.newRecord = false; G.paused = false;
   crowd.count = 5; crowd.attack = 10; crowd.range = 340; crowd.pets = []; crowd.petEvents = 0;
   crowd.hurtT = 0; crowd.fireT = 0.4; crowd.pill = 1;
@@ -1065,6 +1177,113 @@ resize();
 window.addEventListener('resize', resize);
 goMenu();
 requestAnimationFrame(loop);
+
+/* gl-progress adapter：进度存档（不改玩法）
+   还原到中断处：关卡/得分/人数/攻击/射程/宠物 + 场上未结算的门排 + BOSS 血量。
+   弹幕不恢复（避免读档即中弹），其余状态原样接续。 */
+(function () {
+  if (!window.glProgress) return;
+  function num(v, lo, hi) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi; }
+  var KINDS = { 'c+': 1, 'c-': 1, 'c2': 1, 'ch': 1, 'a+': 1, 'a-': 1, 'r+': 1, 'r-': 1, 'pet': 1 };
+  function isKind(k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(KINDS, k); }
+  glProgress.bind({
+    snapshot: function () {
+      if (G.state === 'menu') return null;      // 广告首页：保留旧存档
+      if (G.state === 'over') return false;     // 已失败：清档
+      if (G.state !== 'run' && G.state !== 'boss') return null;
+      return {
+        lvl: G.level, score: G.score,
+        count: crowd.count, atk: crowd.attack, rng: crowd.range,
+        pets: crowd.pets.map(function (p) { return [p.type, p.ox, p.oy, p.ph]; }),
+        petEvents: crowd.petEvents,
+        crowdX: crowd.x, crowdTx: crowd.tx,
+        phase: G.state === 'boss' ? 'boss' : 'run',
+        spawned: G.spawned, rowsPer: G.rowsPer,
+        rows: rows.map(function (r) {
+          return {
+            y: r.y, resolved: !!r.resolved, picked: r.picked, shatterT: r.shatterT, seed: r.seed,
+            doors: r.doors.map(function (d) { return { kind: d.kind, val: d.val, big: d.big, small: d.small, good: !!d.good, pet: d.pet || null }; })
+          };
+        }),
+        bossHp: boss ? Math.max(0, Math.round(boss.hp)) : 0,
+        bossT: boss ? boss.t : 0,
+        bossFire: boss ? boss.fireT : 1.2
+      };
+    },
+    restore: function (d) {
+      if (!d || !num(d.lvl, 1, 9999) || !num(d.score, 0, 1e9)) return;
+      if (!num(d.count, 1, 1e7) || !num(d.atk, 1, 1e6) || !num(d.rng, 300, 1e6)) return;
+      if (!Array.isArray(d.pets) || !Array.isArray(d.rows)) return;
+      var i, j, lvl = Math.floor(d.lvl), pets = [], newRows = [];
+      for (i = 0; i < d.pets.length && i < 20; i++) {
+        var p = d.pets[i];
+        if (!Array.isArray(p) || (p[0] !== 'cat' && p[0] !== 'dog')) return;
+        if (!num(p[1], -200, 200) || !num(p[2], -200, 200) || !num(p[3], 0, 6.3)) return;
+        pets.push({ type: p[0], ox: p[1], oy: p[2], ph: p[3] });
+      }
+      for (i = 0; i < d.rows.length && i < 40; i++) {
+        var r = d.rows[i];
+        if (!r || !num(r.y, -1e6, 1e6) || !Array.isArray(r.doors) || r.doors.length !== 2) return;
+        var doors = [];
+        for (j = 0; j < 2; j++) {
+          var o = r.doors[j];
+          if (!o || !isKind(o.kind) || !num(o.val, 0, 1e6)) return;
+          if (typeof o.big !== 'string' || typeof o.small !== 'string') return;
+          doors.push({ kind: o.kind, val: Math.round(o.val), big: o.big, small: o.small, good: !!o.good, pet: (o.pet === 'cat' || o.pet === 'dog') ? o.pet : null });
+        }
+        newRows.push({ y: r.y, doors: doors, resolved: !!r.resolved, picked: num(r.picked, -1, 1) ? Math.floor(r.picked) : -1, shatterT: num(r.shatterT, 0, 1e6) ? r.shatterT : 0, seed: num(r.seed, 0, 100) ? r.seed : 0 });
+      }
+      var isBoss = d.phase === 'boss';
+      if (isBoss && !num(d.bossHp, 0, 1e9)) return;
+
+      hideAll();
+      showHUD(true);
+      G.level = lvl;
+      G.score = Math.round(d.score);
+      G.speed = 230 + Math.min((lvl - 1) * 14, 130);
+      G.rowsPer = num(d.rowsPer, 1, 20) ? Math.floor(d.rowsPer) : (4 + (lvl >= 4 ? 1 : 0) + (lvl >= 7 ? 1 : 0));
+      G.spawned = num(d.spawned, 0, 20) ? Math.floor(d.spawned) : newRows.length;
+      G.paused = false;
+      G.clearT = 0;
+      G.shakeTime = 0;
+      crowd.count = Math.round(d.count);
+      crowd.attack = Math.round(d.atk);
+      crowd.range = d.rng;
+      crowd.pets = pets;
+      crowd.petEvents = num(d.petEvents, 0, 999) ? Math.floor(d.petEvents) : pets.length;
+      crowd.hurtT = 0;
+      crowd.pill = 1;
+      crowd.fireT = 0.4;
+      if (num(d.crowdX, 0, W)) { crowd.x = d.crowdX; crowd.tx = num(d.crowdTx, 0, W) ? d.crowdTx : d.crowdX; }
+      rows = newRows;
+      bullets = [];
+      orbs = [];
+      bossAcc = 0;
+      bossAccT = 0;
+      if (isBoss) {
+        var hp = bossHPFor(lvl);
+        boss = {
+          hp: Math.min(hp, Math.round(d.bossHp)), maxHp: hp,
+          x: W / 2, y: Math.max(120, crowdY - 310),
+          r: clamp(42 + lvl * 1.6, 42, 66),
+          t: num(d.bossT, 0, 1e6) ? d.bossT : 0,
+          fireT: num(d.bossFire, 0.2, 10) ? d.bossFire : 1.2,
+          flash: 0
+        };
+        G.state = 'boss';
+      } else {
+        boss = null;
+        G.state = 'run';
+      }
+      updateHUD();
+      banner('已恢复进度', '第 ' + lvl + ' 关 · ' + G.score + ' 分');
+    },
+    summary: function () {
+      if (G.state === 'menu') return '选门大作战';
+      return '第 ' + G.level + ' 关 · ' + G.score + ' 分';
+    }
+  });
+})();
 </script>
 <!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->
 <a id="gl-back-lobby" href="../" title="返回游戏大厅" aria-label="返回游戏大厅" style="position:fixed;bottom:16px;left:12px;z-index:2147483000;display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(15,23,42,.72);color:#fff;font:600 12px/1.4 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);text-decoration:none;white-space:nowrap;cursor:pointer">← 返回游戏大厅</a>

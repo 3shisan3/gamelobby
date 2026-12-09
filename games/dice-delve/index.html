@@ -1256,6 +1256,117 @@ button:disabled {
 #btnBackLobby { white-space: nowrap; font-size: 13px; padding-left: 6px; padding-right: 6px; }
 
 </style>
+<!-- gl-progress:v1 进度存档统一出口（勿删本段） -->
+<script>/* gl-progress:v1 游戏 id（注入时写入） */window.__GL_GAME_ID="dice-delve";</script>
+<script>
+/* gl-progress:v1 —— 子游戏进度存档，大厅 / 站点 / 离线盒通用。
+   游戏侧只需注册一个存档点：
+     glProgress.bind({
+       snapshot: function(){ return {...} | null | false },   // 当前可续状态；null/false = 无可续内容
+       restore:  function(d){ ... },                          // 用 d 还原并重绘
+       summary:  function(){ return '第 3 关 · 320 分' }       // 大厅卡片与「继续」条显示的摘要
+     });
+   运行时负责：定时/离开页面自动存档、下次打开提示「继续上次进度」、?resume=1 时自动还原。 */
+(function () {
+  'use strict';
+  if (window.glProgress && window.glProgress.__ready) { return; }
+  var V = 1;
+  var GID = window.__GL_GAME_ID || (function () {
+    var m = /\/games\/([^\/]+)\//.exec(location.pathname || '');
+    return m ? m[1] : 'unknown';
+  })();
+  var KEY = 'gl_progress_' + GID;
+  var adapter = null, chip = null, lastSave = 0, bound = false;
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function write(rec) { try { localStorage.setItem(KEY, JSON.stringify(rec)); return true; } catch (e) { return false; } }
+  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function summary() {
+    if (!adapter || typeof adapter.summary !== 'function') return '';
+    try { return String(adapter.summary() || ''); } catch (e) { return ''; }
+  }
+  function snapshot() {
+    if (!adapter || typeof adapter.snapshot !== 'function') return null;
+    try { return adapter.snapshot(); } catch (e) { return null; }
+  }
+  function save(quiet) {
+    if (!adapter) return null;
+    var d = snapshot();
+    if (d === false) { drop(); return null; }
+    if (d === null || d === undefined) return null;
+    var rec = { v: V, t: Date.now(), gid: GID, s: summary(), d: d };
+    if (!write(rec)) return null;
+    lastSave = Date.now();
+    if (quiet !== true) toast('进度已保存，回来可继续');
+    return rec;
+  }
+  function apply(rec) {
+    if (!rec || !adapter || typeof adapter.restore !== 'function') return false;
+    try { adapter.restore(rec.d); } catch (e) { return false; }
+    hideChip();
+    return true;
+  }
+  function toast(msg) {
+    try {
+      var el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:2147483000;' +
+        'padding:7px 14px;border-radius:999px;background:rgba(15,23,42,.9);color:#f8fafc;' +
+        'font:600 12px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(function () { try { el.remove(); } catch (e) {} }, 1800);
+    } catch (e) {}
+  }
+  function hideChip() { if (chip) { try { chip.remove(); } catch (e) {} chip = null; } }
+  function showChip(rec) {
+    if (chip || !document.body) return;
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:2147483001;' +
+      'display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;' +
+      'border-radius:999px;background:rgba(15,23,42,.9);color:#f1f5f9;' +
+      'font:600 13px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,.4);backdrop-filter:blur(8px);white-space:nowrap';
+    var txt = document.createElement('span');
+    txt.textContent = '发现上次进度' + (rec.s ? '：' + rec.s : '');
+    var go = document.createElement('button');
+    go.type = 'button'; go.textContent = '继续';
+    go.style.cssText = 'border:0;border-radius:999px;padding:6px 14px;background:#38bdf8;color:#082f49;' +
+      'font:inherit;cursor:pointer';
+    var no = document.createElement('button');
+    no.type = 'button'; no.textContent = '✕'; no.setAttribute('aria-label', '忽略上次进度');
+    no.style.cssText = 'border:0;background:transparent;color:#94a3b8;font:inherit;cursor:pointer;padding:2px 8px';
+    go.onclick = function () { apply(rec); };
+    no.onclick = function () { hideChip(); };
+    bar.appendChild(txt); bar.appendChild(go); bar.appendChild(no);
+    document.body.appendChild(bar);
+    chip = bar;
+  }
+  function bind(a) {
+    if (!a || typeof a !== 'object') return;
+    adapter = a;
+    bound = true;
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () { if (document.visibilityState !== 'hidden') save(true); }, 20000);
+    var rec = read();
+    if (!rec) return;
+    var resume = /[?&]resume=1/.test(location.search || '');
+    if (resume) { setTimeout(function () { apply(rec); }, 0); return; }
+    if (document.body) showChip(rec); else document.addEventListener('DOMContentLoaded', function () { showChip(rec); });
+  }
+  var timer = null;
+  window.glProgress = {
+    __ready: true, id: GID, key: KEY,
+    bind: bind, save: save, clear: drop, record: read, has: function () { return !!read(); },
+    summary: summary
+  };
+  function flush() { if (bound) save(true); }
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('message', function (e) { if (e && e.data && e.data.type === 'gl:save-progress') flush(); });
+})();
+</script>
+<!-- /gl-progress:v1 -->
 </head>
 <body>
   <div class="app-shell">
@@ -4477,6 +4588,7 @@ async function handleResolveTurn() {
 }
 
 function handleRestart() {
+  if (window.glProgress) window.glProgress.clear();
   cancelActiveDrag();
   runGeneration++;
   renderer.resetFx();
@@ -4710,6 +4822,159 @@ function loop(now) {
 
 window.addEventListener('resize', () => renderer.markResize());
 window.addEventListener('orientationchange', () => renderer.markResize());
+
+/* gl-progress adapter：进度存档（不改玩法） */
+(function () {
+  if (!window.glProgress) return;
+  function num(v, lo, hi) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi; }
+  function own(o, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); }
+  function rebuildReward(c) {
+    if (!c || typeof c !== 'object') return null;
+    var base = { title: String(c.title || ''), desc: String(c.desc || ''), tag: String(c.tag || '') };
+    if (c.kind === 'slate' && own(SLATES, c.slateType)) {
+      return Object.assign({ kind: 'slate', slateType: c.slateType, level: c.level === 2 ? 2 : 1, iconImg: SLATES[c.slateType].iconImg }, base);
+    }
+    if (c.kind === 'relic' && own(RELICS, c.relicId)) {
+      return Object.assign({ kind: 'relic', relicId: c.relicId, iconImg: RELICS[c.relicId].iconImg }, base);
+    }
+    if (c.kind === 'heal') {
+      return Object.assign({ kind: 'heal', heal: Math.max(0, Math.round(c.heal || 0)), maxHpGain: Math.max(0, Math.round(c.maxHpGain || 0)), iconImg: asset('icons/icon-siphon.png') }, base);
+    }
+    return null;
+  }
+  glProgress.bind({
+    snapshot: function () {
+      if (state.screen === 'start') return null;                 // 开始页：保留旧存档
+      if (state.screen === 'victory' || state.screen === 'defeat') return false; // 本局结束：清档
+      if (state.screen !== 'battle' && state.screen !== 'reward') return null;
+      if (state.resolving) return null;                          // 结算动画中：本次不存
+      var e = state.enemy;
+      return {
+        screen: state.screen, diff: state.difficulty,
+        floor: state.floor, battle: state.battleIndex, turn: state.turn,
+        score: state.score, links: state.totalLinksTriggered, won: state.battlesWon,
+        hp: state.hero.hp, maxHp: state.hero.maxHp, shield: state.hero.shield,
+        enemy: e ? {
+          hp: e.hp, maxHp: e.maxHp, shield: e.shield, poison: e.poison, weak: e.weak,
+          intentIndex: e.intentIndex,
+          intents: e.intents.map(function (it) { return { type: it.type, value: it.value, shield: it.shield, label: it.label, hits: it.hits }; })
+        } : null,
+        board: state.board.map(function (s) { return s ? { type: s.type, level: s.level } : null; }),
+        relics: state.relics.slice(),
+        dice: state.dice.map(function (x) { return { id: x.id, value: x.value, placedAt: x.placedAt }; }),
+        rerolls: state.rerollsLeft,
+        reward: state.rewardChoices.map(function (c) {
+          return { kind: c.kind, slateType: c.slateType, relicId: c.relicId, level: c.level, heal: c.heal, maxHpGain: c.maxHpGain, title: c.title, desc: c.desc, tag: c.tag };
+        }),
+        pending: state.pendingSlate ? { slateType: state.pendingSlate.slateType, level: state.pendingSlate.level, title: state.pendingSlate.title, desc: state.pendingSlate.desc, tag: state.pendingSlate.tag } : null
+      };
+    },
+    restore: function (d) {
+      if (!d || typeof d !== 'object') return;
+      var floorNum = Math.floor(d.floor);
+      if (!(floorNum >= 1 && floorNum <= GAME_CONFIG.maxFloors)) return;
+      var floorDef = FLOORS[floorNum - 1];
+      var battle = Math.floor(d.battle);
+      if (!(battle >= 0 && battle < floorDef.enemies.length)) return;
+      if (d.screen !== 'battle' && d.screen !== 'reward') return;
+      if (!num(d.turn, 1, 9999) || !num(d.score, 0, 1e9)) return;
+      if (!num(d.hp, 1, 1e6) || !num(d.maxHp, 1, 1e6) || d.hp > d.maxHp) return;
+      if (!Array.isArray(d.board) || d.board.length !== 9) return;
+      if (!Array.isArray(d.relics) || !Array.isArray(d.dice)) return;
+      if (!d.enemy || !Array.isArray(d.enemy.intents) || d.enemy.intents.length < 1) return;
+      if (!num(d.enemy.hp, 0, 1e9) || !num(d.enemy.maxHp, 1, 1e9) || d.enemy.hp > d.enemy.maxHp) return;
+
+      var i, board = [];
+      for (i = 0; i < 9; i++) {
+        var s = d.board[i];
+        if (s === null || s === undefined) { board.push(null); continue; }
+        if (typeof s !== 'object' || !own(SLATES, s.type)) return;
+        board.push({ type: s.type, level: s.level === 2 ? 2 : 1 });
+      }
+      var relics = d.relics.filter(function (id) { return own(RELICS, id); });
+      var dice = [], seen = {};
+      for (i = 0; i < d.dice.length && i < 8; i++) {
+        var x = d.dice[i];
+        if (!x || typeof x.id !== 'string' || seen[x.id] || !num(x.value, 1, 6)) return;
+        seen[x.id] = 1;
+        var pa = (x.placedAt === null || x.placedAt === undefined) ? null : Math.floor(x.placedAt);
+        if (pa !== null && !(pa >= 0 && pa < 9 && board[pa])) pa = null;
+        dice.push({ id: x.id, value: Math.round(x.value), placedAt: pa });
+      }
+      var intents = [];
+      for (i = 0; i < d.enemy.intents.length && i < 8; i++) {
+        var it = d.enemy.intents[i];
+        if (!it || typeof it.type !== 'string' || !num(it.value, 0, 1e6) || !num(it.shield, 0, 1e6)) return;
+        intents.push({ type: it.type, value: Math.round(it.value), shield: Math.round(it.shield), label: String(it.label || ''), hits: Math.max(0, Math.round(it.hits || 0)) });
+      }
+      var ei = Math.floor(d.enemy.intentIndex);
+      if (!(ei >= 0 && ei < intents.length)) ei = 0;
+
+      state.difficulty = own(DIFFICULTIES, d.diff) ? d.diff : state.difficulty;
+      state.floor = floorNum;
+      state.battleIndex = battle;
+      state.turn = Math.floor(d.turn);
+      state.score = Math.round(d.score);
+      state.totalLinksTriggered = num(d.links, 0, 1e9) ? Math.floor(d.links) : 0;
+      state.battlesWon = num(d.won, 0, 1e6) ? Math.floor(d.won) : 0;
+      state.hero = { hp: Math.round(d.hp), maxHp: Math.round(d.maxHp), shield: num(d.shield, 0, 1e6) ? Math.round(d.shield) : 0 };
+      var tpl = floorDef.enemies[battle];
+      state.enemy = {
+        id: tpl.id, name: tpl.name, title: tpl.title, sprite: tpl.sprite,
+        hp: Math.round(d.enemy.hp), maxHp: Math.round(d.enemy.maxHp),
+        shield: num(d.enemy.shield, 0, 1e6) ? Math.round(d.enemy.shield) : 0,
+        poison: num(d.enemy.poison, 0, 1e6) ? Math.round(d.enemy.poison) : 0,
+        weak: num(d.enemy.weak, 0, 1e6) ? Math.round(d.enemy.weak) : 0,
+        isBoss: !!tpl.isBoss, isElite: !!tpl.isElite,
+        intents: intents, intentIndex: ei, intent: Object.assign({}, intents[ei])
+      };
+      state.board = board;
+      state.relics = relics;
+      state.dice = dice;
+      state.placedDice = Array(9).fill(null);
+      for (i = 0; i < dice.length; i++) {
+        if (dice[i].placedAt !== null) state.placedDice[dice[i].placedAt] = dice[i];
+      }
+      var sel = null;
+      for (i = 0; i < dice.length; i++) if (dice[i].placedAt === null) { sel = dice[i].id; break; }
+      state.selectedDieId = sel;
+      state.rerollsLeft = num(d.rerolls, 0, 9) ? Math.floor(d.rerolls) : 0;
+      state.resolving = false;
+      state.paused = false;
+      state.showGuide = false;
+      state.cursorCell = 4;
+      state.screen = d.screen;
+      state.rewardChoices = [];
+      state.pendingSlate = null;
+      if (d.screen === 'reward') {
+        if (Array.isArray(d.reward)) {
+          state.rewardChoices = d.reward.map(rebuildReward).filter(Boolean);
+        }
+        if (state.rewardChoices.length !== 3) state.rewardChoices = generateRewardChoices(state);
+        if (d.pending && own(SLATES, d.pending.slateType)) {
+          state.pendingSlate = {
+            kind: 'slate', slateType: d.pending.slateType, level: d.pending.level === 2 ? 2 : 1,
+            iconImg: SLATES[d.pending.slateType].iconImg,
+            title: String(d.pending.title || ''), desc: String(d.pending.desc || ''), tag: String(d.pending.tag || '')
+          };
+        }
+      }
+      state.combatLog = '已恢复上次进度，继续深入地牢！';
+      var maxId = 0;
+      for (i = 0; i < dice.length; i++) {
+        var m = /^d(\d+)$/.exec(dice[i].id);
+        if (m) maxId = Math.max(maxId, parseInt(m[1], 10) || 0);
+      }
+      if (maxId >= dieCounter) dieCounter = maxId + 1;
+      renderer.resetFx();
+      renderAll();
+    },
+    summary: function () {
+      if (state.screen === 'start') return '骰子地牢';
+      return '第 ' + state.floor + ' 层 · ' + state.score + ' 分';
+    }
+  });
+})();
 
 // 只读状态与性能遥测接口（供自动化验收脚本检查）
 window.__DICE_DELVE__ = {

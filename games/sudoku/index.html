@@ -131,6 +131,117 @@
     .stat b{font-size:14px}
   }
 </style>
+<!-- gl-progress:v1 进度存档统一出口（勿删本段） -->
+<script>/* gl-progress:v1 游戏 id（注入时写入） */window.__GL_GAME_ID="sudoku";</script>
+<script>
+/* gl-progress:v1 —— 子游戏进度存档，大厅 / 站点 / 离线盒通用。
+   游戏侧只需注册一个存档点：
+     glProgress.bind({
+       snapshot: function(){ return {...} | null | false },   // 当前可续状态；null/false = 无可续内容
+       restore:  function(d){ ... },                          // 用 d 还原并重绘
+       summary:  function(){ return '第 3 关 · 320 分' }       // 大厅卡片与「继续」条显示的摘要
+     });
+   运行时负责：定时/离开页面自动存档、下次打开提示「继续上次进度」、?resume=1 时自动还原。 */
+(function () {
+  'use strict';
+  if (window.glProgress && window.glProgress.__ready) { return; }
+  var V = 1;
+  var GID = window.__GL_GAME_ID || (function () {
+    var m = /\/games\/([^\/]+)\//.exec(location.pathname || '');
+    return m ? m[1] : 'unknown';
+  })();
+  var KEY = 'gl_progress_' + GID;
+  var adapter = null, chip = null, lastSave = 0, bound = false;
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function write(rec) { try { localStorage.setItem(KEY, JSON.stringify(rec)); return true; } catch (e) { return false; } }
+  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function summary() {
+    if (!adapter || typeof adapter.summary !== 'function') return '';
+    try { return String(adapter.summary() || ''); } catch (e) { return ''; }
+  }
+  function snapshot() {
+    if (!adapter || typeof adapter.snapshot !== 'function') return null;
+    try { return adapter.snapshot(); } catch (e) { return null; }
+  }
+  function save(quiet) {
+    if (!adapter) return null;
+    var d = snapshot();
+    if (d === false) { drop(); return null; }
+    if (d === null || d === undefined) return null;
+    var rec = { v: V, t: Date.now(), gid: GID, s: summary(), d: d };
+    if (!write(rec)) return null;
+    lastSave = Date.now();
+    if (quiet !== true) toast('进度已保存，回来可继续');
+    return rec;
+  }
+  function apply(rec) {
+    if (!rec || !adapter || typeof adapter.restore !== 'function') return false;
+    try { adapter.restore(rec.d); } catch (e) { return false; }
+    hideChip();
+    return true;
+  }
+  function toast(msg) {
+    try {
+      var el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:2147483000;' +
+        'padding:7px 14px;border-radius:999px;background:rgba(15,23,42,.9);color:#f8fafc;' +
+        'font:600 12px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(function () { try { el.remove(); } catch (e) {} }, 1800);
+    } catch (e) {}
+  }
+  function hideChip() { if (chip) { try { chip.remove(); } catch (e) {} chip = null; } }
+  function showChip(rec) {
+    if (chip || !document.body) return;
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:2147483001;' +
+      'display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;' +
+      'border-radius:999px;background:rgba(15,23,42,.9);color:#f1f5f9;' +
+      'font:600 13px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,.4);backdrop-filter:blur(8px);white-space:nowrap';
+    var txt = document.createElement('span');
+    txt.textContent = '发现上次进度' + (rec.s ? '：' + rec.s : '');
+    var go = document.createElement('button');
+    go.type = 'button'; go.textContent = '继续';
+    go.style.cssText = 'border:0;border-radius:999px;padding:6px 14px;background:#38bdf8;color:#082f49;' +
+      'font:inherit;cursor:pointer';
+    var no = document.createElement('button');
+    no.type = 'button'; no.textContent = '✕'; no.setAttribute('aria-label', '忽略上次进度');
+    no.style.cssText = 'border:0;background:transparent;color:#94a3b8;font:inherit;cursor:pointer;padding:2px 8px';
+    go.onclick = function () { apply(rec); };
+    no.onclick = function () { hideChip(); };
+    bar.appendChild(txt); bar.appendChild(go); bar.appendChild(no);
+    document.body.appendChild(bar);
+    chip = bar;
+  }
+  function bind(a) {
+    if (!a || typeof a !== 'object') return;
+    adapter = a;
+    bound = true;
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () { if (document.visibilityState !== 'hidden') save(true); }, 20000);
+    var rec = read();
+    if (!rec) return;
+    var resume = /[?&]resume=1/.test(location.search || '');
+    if (resume) { setTimeout(function () { apply(rec); }, 0); return; }
+    if (document.body) showChip(rec); else document.addEventListener('DOMContentLoaded', function () { showChip(rec); });
+  }
+  var timer = null;
+  window.glProgress = {
+    __ready: true, id: GID, key: KEY,
+    bind: bind, save: save, clear: drop, record: read, has: function () { return !!read(); },
+    summary: summary
+  };
+  function flush() { if (bound) save(true); }
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('message', function (e) { if (e && e.data && e.data.type === 'gl:save-progress') flush(); });
+})();
+</script>
+<!-- /gl-progress:v1 -->
 </head>
 <body>
 <div class="wrap">
@@ -365,6 +476,7 @@ function selectCell(i){
 }
 
 function newGame(diff){
+  if(window.glProgress) glProgress.clear();
   S = {
     diff: diff, running:false, paused:false, done:false,
     sec:0, mistakes:0, hints:3, notesMode:false, sel:40,
@@ -572,7 +684,7 @@ $('#btnNew').addEventListener('click', function(){
 $('#btnResume').addEventListener('click', function(){ setPause(false); });
 $('#btnRestart2').addEventListener('click', function(){ newGame(S.diff); });
 $('#btnAgain').addEventListener('click', function(){ newGame(S.diff); });
-$('#btnHome').addEventListener('click', function(){ S=null; clearInterval(timer); showOv('ovStart'); });
+$('#btnHome').addEventListener('click', function(){ if(window.glProgress) glProgress.clear(); S=null; clearInterval(timer); showOv('ovStart'); });
 
 document.querySelectorAll('.diff').forEach(function(b){
   b.addEventListener('click', function(){ newGame(b.dataset.diff); });
@@ -627,6 +739,65 @@ window.__sudoku = {
 };
 
 updateHUD();
+
+/* gl-progress adapter：进度存档（不改玩法） */
+(function(){
+  if(!window.glProgress) return;
+  function arr81(a){ return Object.prototype.toString.call(a)==='[object Array]' && a.length===81; }
+  glProgress.bind({
+    snapshot: function(){
+      if(!S) return null;            // 开始页：保留已有存档
+      if(S.done) return false;       // 已解题：清档
+      if(!S.running || !S.grid || !S.sol) return null;
+      return {
+        diff:S.diff, sec:S.sec, miss:S.mistakes, hints:S.hints,
+        grid:Array.prototype.slice.call(S.grid),
+        sol:Array.prototype.slice.call(S.sol),
+        given:Array.prototype.slice.call(S.given),
+        notes:Array.prototype.slice.call(S.notes),
+        sel:S.sel, notesMode:!!S.notesMode, paused:!!S.paused
+      };
+    },
+    restore: function(d){
+      if(!d || typeof d!=='object') return;
+      if(d.diff!=='easy' && d.diff!=='medium' && d.diff!=='hard') return;
+      if(!arr81(d.grid) || !arr81(d.sol) || !arr81(d.given) || !arr81(d.notes)) return;
+      var i,v;
+      for(i=0;i<81;i++){
+        v=d.grid[i];
+        if(typeof v!=='number' || v%1!==0 || v<0 || v>9) return;
+        v=d.sol[i];
+        if(typeof v!=='number' || v%1!==0 || v<1 || v>9) return;
+        v=d.given[i];
+        if(v!==0 && v!==1) return;
+        v=d.notes[i];
+        if(typeof v!=='number' || v%1!==0 || v<0 || v>511) return;
+      }
+      var sec=(typeof d.sec==='number' && isFinite(d.sec) && d.sec>=0) ? (d.sec|0) : 0;
+      var sel=(typeof d.sel==='number' && d.sel>=0 && d.sel<81) ? (d.sel|0) : 0;
+      var hints=(typeof d.hints==='number' && d.hints>=0 && d.hints<=3) ? (d.hints|0) : 3;
+      S = {
+        diff:d.diff, running:true, paused:false, done:false,
+        sec:sec, mistakes:(typeof d.miss==='number' && d.miss>=0)?(d.miss|0):0,
+        hints:hints, notesMode:!!d.notesMode, sel:sel,
+        grid:new Int8Array(d.grid), sol:new Int8Array(d.sol),
+        given:new Uint8Array(d.given), notes:new Uint16Array(d.notes)
+      };
+      hideOv();
+      $('#btnPause').textContent='暂停';
+      $('#btnNotes').textContent='笔记：'+(S.notesMode?'开':'关');
+      $('#btnNotes').classList.toggle('on',S.notesMode);
+      render(); updateHUD();
+      startTimer();
+      if(d.paused===true){ S.paused=true; showOv('ovPause'); $('#btnPause').textContent='继续'; }
+    },
+    summary: function(){
+      if(!S || !S.running) return '';
+      var t={easy:'简单',medium:'中等',hard:'困难'}[S.diff]||'数独';
+      return t+' · 用时 '+fmt(S.sec);
+    }
+  });
+})();
 })();
 </script>
 <!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->

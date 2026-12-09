@@ -1046,6 +1046,117 @@ body {
 }
 
 </style>
+<!-- gl-progress:v1 进度存档统一出口（勿删本段） -->
+<script>/* gl-progress:v1 游戏 id（注入时写入） */window.__GL_GAME_ID="path-defender";</script>
+<script>
+/* gl-progress:v1 —— 子游戏进度存档，大厅 / 站点 / 离线盒通用。
+   游戏侧只需注册一个存档点：
+     glProgress.bind({
+       snapshot: function(){ return {...} | null | false },   // 当前可续状态；null/false = 无可续内容
+       restore:  function(d){ ... },                          // 用 d 还原并重绘
+       summary:  function(){ return '第 3 关 · 320 分' }       // 大厅卡片与「继续」条显示的摘要
+     });
+   运行时负责：定时/离开页面自动存档、下次打开提示「继续上次进度」、?resume=1 时自动还原。 */
+(function () {
+  'use strict';
+  if (window.glProgress && window.glProgress.__ready) { return; }
+  var V = 1;
+  var GID = window.__GL_GAME_ID || (function () {
+    var m = /\/games\/([^\/]+)\//.exec(location.pathname || '');
+    return m ? m[1] : 'unknown';
+  })();
+  var KEY = 'gl_progress_' + GID;
+  var adapter = null, chip = null, lastSave = 0, bound = false;
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function write(rec) { try { localStorage.setItem(KEY, JSON.stringify(rec)); return true; } catch (e) { return false; } }
+  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function summary() {
+    if (!adapter || typeof adapter.summary !== 'function') return '';
+    try { return String(adapter.summary() || ''); } catch (e) { return ''; }
+  }
+  function snapshot() {
+    if (!adapter || typeof adapter.snapshot !== 'function') return null;
+    try { return adapter.snapshot(); } catch (e) { return null; }
+  }
+  function save(quiet) {
+    if (!adapter) return null;
+    var d = snapshot();
+    if (d === false) { drop(); return null; }
+    if (d === null || d === undefined) return null;
+    var rec = { v: V, t: Date.now(), gid: GID, s: summary(), d: d };
+    if (!write(rec)) return null;
+    lastSave = Date.now();
+    if (quiet !== true) toast('进度已保存，回来可继续');
+    return rec;
+  }
+  function apply(rec) {
+    if (!rec || !adapter || typeof adapter.restore !== 'function') return false;
+    try { adapter.restore(rec.d); } catch (e) { return false; }
+    hideChip();
+    return true;
+  }
+  function toast(msg) {
+    try {
+      var el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:2147483000;' +
+        'padding:7px 14px;border-radius:999px;background:rgba(15,23,42,.9);color:#f8fafc;' +
+        'font:600 12px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(function () { try { el.remove(); } catch (e) {} }, 1800);
+    } catch (e) {}
+  }
+  function hideChip() { if (chip) { try { chip.remove(); } catch (e) {} chip = null; } }
+  function showChip(rec) {
+    if (chip || !document.body) return;
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:2147483001;' +
+      'display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;' +
+      'border-radius:999px;background:rgba(15,23,42,.9);color:#f1f5f9;' +
+      'font:600 13px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,.4);backdrop-filter:blur(8px);white-space:nowrap';
+    var txt = document.createElement('span');
+    txt.textContent = '发现上次进度' + (rec.s ? '：' + rec.s : '');
+    var go = document.createElement('button');
+    go.type = 'button'; go.textContent = '继续';
+    go.style.cssText = 'border:0;border-radius:999px;padding:6px 14px;background:#38bdf8;color:#082f49;' +
+      'font:inherit;cursor:pointer';
+    var no = document.createElement('button');
+    no.type = 'button'; no.textContent = '✕'; no.setAttribute('aria-label', '忽略上次进度');
+    no.style.cssText = 'border:0;background:transparent;color:#94a3b8;font:inherit;cursor:pointer;padding:2px 8px';
+    go.onclick = function () { apply(rec); };
+    no.onclick = function () { hideChip(); };
+    bar.appendChild(txt); bar.appendChild(go); bar.appendChild(no);
+    document.body.appendChild(bar);
+    chip = bar;
+  }
+  function bind(a) {
+    if (!a || typeof a !== 'object') return;
+    adapter = a;
+    bound = true;
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () { if (document.visibilityState !== 'hidden') save(true); }, 20000);
+    var rec = read();
+    if (!rec) return;
+    var resume = /[?&]resume=1/.test(location.search || '');
+    if (resume) { setTimeout(function () { apply(rec); }, 0); return; }
+    if (document.body) showChip(rec); else document.addEventListener('DOMContentLoaded', function () { showChip(rec); });
+  }
+  var timer = null;
+  window.glProgress = {
+    __ready: true, id: GID, key: KEY,
+    bind: bind, save: save, clear: drop, record: read, has: function () { return !!read(); },
+    summary: summary
+  };
+  function flush() { if (bound) save(true); }
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('message', function (e) { if (e && e.data && e.data.type === 'gl:save-progress') flush(); });
+})();
+</script>
+<!-- /gl-progress:v1 -->
 </head>
 <body>
   <div class="app">
@@ -2237,6 +2348,7 @@ class PathDefenderGame {
   }
 
   startGame(levelIndex = this.levelIndex) {
+    if (window.glProgress) window.glProgress.clear();
     const target = getLevelByIndex(levelIndex);
     if (this.storage && !this.storage.isLevelUnlocked(target.id)) {
       levelIndex = 0;
@@ -2247,6 +2359,7 @@ class PathDefenderGame {
   }
 
   advanceToNextLevel() {
+    if (window.glProgress) window.glProgress.clear();
     if (this.levelIndex + 1 >= LEVELS.length) {
       return this.startGame(0);
     }
@@ -2260,6 +2373,7 @@ class PathDefenderGame {
   }
 
   restartLevel() {
+    if (window.glProgress) window.glProgress.clear();
     this.playSound("uiClick");
     this.loadLevelBoard(this.levelIndex, {
       status: "prep",
@@ -4240,6 +4354,115 @@ if (typeof ResizeObserver !== "undefined") {
 
 handleResize();
 syncUI();
+
+/* gl-progress adapter：进度存档（不改玩法）
+   实时塔防：restore 回到「当前波次开始前的备战」——棋盘/金币/血量/分数/炮塔全部保留，
+   正在行进中的敌军不恢复（避免半波读档破坏手感）。 */
+(function () {
+  if (!window.glProgress) return;
+  function num(v, lo, hi) { return typeof v === "number" && isFinite(v) && v >= lo && v <= hi; }
+  glProgress.bind({
+    snapshot: function () {
+      if (game.status !== "prep" && game.status !== "wave" && game.status !== "paused") {
+        if (game.status === "level_won" || game.status === "campaign_won" || game.status === "lost") return false;
+        return null; // 标题页：保留旧存档
+      }
+      return {
+        lvl: game.levelIndex,
+        score: game.score, lstart: game.levelStartScore, lscore: game.levelScore,
+        gold: game.gold, hp: game.hp, maxHp: game.maxHp, wave: game.waveIndex,
+        grid: game.grid.map(function (row) { return row.slice(); }),
+        towers: game.towers.map(function (t) { return [t.col, t.row, t.id]; }),
+        walls: game.wallsPlaced,
+        lastWall: game.lastPlacedWall ? [game.lastPlacedWall.col, game.lastPlacedWall.row] : null,
+        kills: game.totalKills, lkills: game.levelKills, maxPath: game.maxPathLen
+      };
+    },
+    restore: function (d) {
+      if (!d || typeof d !== "object") return;
+      var lvl = Math.floor(d.lvl);
+      if (!(lvl >= 0 && lvl < LEVELS.length)) return;
+      var level = LEVELS[lvl];
+      var wave = Math.floor(d.wave);
+      if (!(wave >= 0 && wave < level.waves.length)) return;
+      if (!num(d.gold, 0, 1e7) || !num(d.hp, 1, 1e6) || !num(d.maxHp, 1, 1e6) || d.hp > d.maxHp) return;
+      if (!num(d.score, 0, 1e9) || !Array.isArray(d.grid) || d.grid.length !== GRID_ROWS) return;
+      if (!Array.isArray(d.towers)) return;
+
+      var grid = [], r, c;
+      for (r = 0; r < GRID_ROWS; r++) {
+        var row = d.grid[r];
+        if (!Array.isArray(row) || row.length !== GRID_COLS) return;
+        var copy = [];
+        for (c = 0; c < GRID_COLS; c++) {
+          var v = row[c];
+          if (v !== TILE_EMPTY && v !== TILE_WALL && v !== TILE_TOWER && v !== TILE_ROCK) return;
+          copy.push(v);
+        }
+        grid.push(copy);
+      }
+      var path = findPath(grid, level.start, level.goal);
+      if (!path) return;
+
+      var towers = [], maxId = 0;
+      for (var i = 0; i < d.towers.length && i < 200; i++) {
+        var t = d.towers[i];
+        if (!Array.isArray(t) || !num(t[0], 0, GRID_COLS - 1) || !num(t[1], 0, GRID_ROWS - 1)) return;
+        var tc = Math.floor(t[0]), tr = Math.floor(t[1]);
+        if (grid[tr][tc] !== TILE_TOWER) return;
+        var id = num(t[2], 1, 1e9) ? Math.floor(t[2]) : (i + 1);
+        maxId = Math.max(maxId, id);
+        towers.push({ id: id, col: tc, row: tr, x: tc + 0.5, y: tr + 0.5, angle: Math.PI / 2, cooldown: 0, range: TOWER_SPEC.range, damage: TOWER_SPEC.damage, fireInterval: TOWER_SPEC.fireInterval, recoil: 0 });
+      }
+
+      game.levelIndex = lvl;
+      game.level = level;
+      game.startCell = { ...level.start };
+      game.goalCell = { ...level.goal };
+      game.grid = grid;
+      game.score = Math.round(d.score);
+      game.levelStartScore = num(d.lstart, 0, 1e9) ? Math.round(d.lstart) : game.score;
+      game.levelScore = num(d.lscore, 0, 1e9) ? Math.round(d.lscore) : 0;
+      game.gold = Math.round(d.gold);
+      game.hp = Math.round(d.hp);
+      game.maxHp = Math.round(d.maxHp);
+      game.waveIndex = wave;
+      game.wallsPlaced = num(d.walls, 0, 1e6) ? Math.floor(d.walls) : 0;
+      game.lastPlacedWall = (Array.isArray(d.lastWall) && num(d.lastWall[0], 0, GRID_COLS - 1) && num(d.lastWall[1], 0, GRID_ROWS - 1)) ? { col: Math.floor(d.lastWall[0]), row: Math.floor(d.lastWall[1]) } : null;
+      game.totalKills = num(d.kills, 0, 1e9) ? Math.floor(d.kills) : 0;
+      game.levelKills = num(d.lkills, 0, 1e9) ? Math.floor(d.lkills) : 0;
+      game.towers = towers;
+      if (maxId >= nextEntityId) nextEntityId = maxId + 1;
+      game.status = "prep";
+      game.pausedFrom = null;
+      game.enemies = [];
+      game.projectiles = [];
+      game.particles = [];
+      game.floatingTexts = [];
+      game.muzzleFlashes = [];
+      game.tileAnims = new Map();
+      game.spawnQueue = [];
+      game.spawnTimer = 0;
+      game.activeWave = null;
+      game.inspectedTowerId = null;
+      game.shakeTime = 0;
+      game.gateFlash = 0;
+      game.path = path;
+      game.maxPathLen = Math.max(num(d.maxPath, 0, 1e9) ? Math.floor(d.maxPath) : 0, path.length);
+      game.gridVersion += 1;
+      game.guideCacheKey = "";
+      game.guideCache = null;
+      game.toast = { text: "已恢复进度：第 " + level.id + " 关 · 第 " + (wave + 1) + "/" + level.waves.length + " 波备战", timer: 0, tone: "info" };
+      input.clearPreview();
+      lastHudKey = "";
+      syncUI();
+    },
+    summary: function () {
+      if (game.status === "title") return "铺路守城";
+      return "第 " + game.level.id + " 关 · " + game.score + " 分";
+    }
+  });
+})();
 
 let lastTime = performance.now();
 

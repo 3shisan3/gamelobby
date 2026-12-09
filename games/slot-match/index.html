@@ -231,6 +231,117 @@ body{
   .tool-btn{font-size:12px}
 }
 </style>
+<!-- gl-progress:v1 进度存档统一出口（勿删本段） -->
+<script>/* gl-progress:v1 游戏 id（注入时写入） */window.__GL_GAME_ID="slot-match";</script>
+<script>
+/* gl-progress:v1 —— 子游戏进度存档，大厅 / 站点 / 离线盒通用。
+   游戏侧只需注册一个存档点：
+     glProgress.bind({
+       snapshot: function(){ return {...} | null | false },   // 当前可续状态；null/false = 无可续内容
+       restore:  function(d){ ... },                          // 用 d 还原并重绘
+       summary:  function(){ return '第 3 关 · 320 分' }       // 大厅卡片与「继续」条显示的摘要
+     });
+   运行时负责：定时/离开页面自动存档、下次打开提示「继续上次进度」、?resume=1 时自动还原。 */
+(function () {
+  'use strict';
+  if (window.glProgress && window.glProgress.__ready) { return; }
+  var V = 1;
+  var GID = window.__GL_GAME_ID || (function () {
+    var m = /\/games\/([^\/]+)\//.exec(location.pathname || '');
+    return m ? m[1] : 'unknown';
+  })();
+  var KEY = 'gl_progress_' + GID;
+  var adapter = null, chip = null, lastSave = 0, bound = false;
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function write(rec) { try { localStorage.setItem(KEY, JSON.stringify(rec)); return true; } catch (e) { return false; } }
+  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function summary() {
+    if (!adapter || typeof adapter.summary !== 'function') return '';
+    try { return String(adapter.summary() || ''); } catch (e) { return ''; }
+  }
+  function snapshot() {
+    if (!adapter || typeof adapter.snapshot !== 'function') return null;
+    try { return adapter.snapshot(); } catch (e) { return null; }
+  }
+  function save(quiet) {
+    if (!adapter) return null;
+    var d = snapshot();
+    if (d === false) { drop(); return null; }
+    if (d === null || d === undefined) return null;
+    var rec = { v: V, t: Date.now(), gid: GID, s: summary(), d: d };
+    if (!write(rec)) return null;
+    lastSave = Date.now();
+    if (quiet !== true) toast('进度已保存，回来可继续');
+    return rec;
+  }
+  function apply(rec) {
+    if (!rec || !adapter || typeof adapter.restore !== 'function') return false;
+    try { adapter.restore(rec.d); } catch (e) { return false; }
+    hideChip();
+    return true;
+  }
+  function toast(msg) {
+    try {
+      var el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:2147483000;' +
+        'padding:7px 14px;border-radius:999px;background:rgba(15,23,42,.9);color:#f8fafc;' +
+        'font:600 12px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(function () { try { el.remove(); } catch (e) {} }, 1800);
+    } catch (e) {}
+  }
+  function hideChip() { if (chip) { try { chip.remove(); } catch (e) {} chip = null; } }
+  function showChip(rec) {
+    if (chip || !document.body) return;
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:2147483001;' +
+      'display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;' +
+      'border-radius:999px;background:rgba(15,23,42,.9);color:#f1f5f9;' +
+      'font:600 13px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,.4);backdrop-filter:blur(8px);white-space:nowrap';
+    var txt = document.createElement('span');
+    txt.textContent = '发现上次进度' + (rec.s ? '：' + rec.s : '');
+    var go = document.createElement('button');
+    go.type = 'button'; go.textContent = '继续';
+    go.style.cssText = 'border:0;border-radius:999px;padding:6px 14px;background:#38bdf8;color:#082f49;' +
+      'font:inherit;cursor:pointer';
+    var no = document.createElement('button');
+    no.type = 'button'; no.textContent = '✕'; no.setAttribute('aria-label', '忽略上次进度');
+    no.style.cssText = 'border:0;background:transparent;color:#94a3b8;font:inherit;cursor:pointer;padding:2px 8px';
+    go.onclick = function () { apply(rec); };
+    no.onclick = function () { hideChip(); };
+    bar.appendChild(txt); bar.appendChild(go); bar.appendChild(no);
+    document.body.appendChild(bar);
+    chip = bar;
+  }
+  function bind(a) {
+    if (!a || typeof a !== 'object') return;
+    adapter = a;
+    bound = true;
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () { if (document.visibilityState !== 'hidden') save(true); }, 20000);
+    var rec = read();
+    if (!rec) return;
+    var resume = /[?&]resume=1/.test(location.search || '');
+    if (resume) { setTimeout(function () { apply(rec); }, 0); return; }
+    if (document.body) showChip(rec); else document.addEventListener('DOMContentLoaded', function () { showChip(rec); });
+  }
+  var timer = null;
+  window.glProgress = {
+    __ready: true, id: GID, key: KEY,
+    bind: bind, save: save, clear: drop, record: read, has: function () { return !!read(); },
+    summary: summary
+  };
+  function flush() { if (bound) save(true); }
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('message', function (e) { if (e && e.data && e.data.type === 'gl:save-progress') flush(); });
+})();
+</script>
+<!-- /gl-progress:v1 -->
 </head>
 <body>
 <div id="app">
@@ -651,6 +762,7 @@ body{
   }
 
   function resetRun() {
+    if (window.glProgress) glProgress.clear();
     G.score = 0;
     G.mode = "playing";
     hideOverlays();
@@ -1558,6 +1670,126 @@ body{
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  /* gl-progress adapter：进度存档（不改玩法） */
+  (function () {
+    if (!window.glProgress) return;
+
+    function isInt(v, lo, hi) { return typeof v === "number" && v === (v | 0) && v >= lo && v <= hi; }
+    function validTile(t) {
+      return t && isInt(t.id, 1, 1e9) && isInt(t.gx, 0, 20) && isInt(t.gy, 0, 20) &&
+        isInt(t.z, 0, 9) && isInt(t.k, 0, KINDS.length - 1);
+    }
+
+    glProgress.bind({
+      snapshot: function () {
+        if (G.mode === "win" || G.mode === "over") return false;
+        if (G.mode !== "playing" && G.mode !== "paused") return null;
+        var tiles = [], staged = [], tray = [], undo = [];
+        for (var i = 0; i < G.tiles.length; i++) {
+          var t = G.tiles[i];
+          tiles.push({ id: t.id, gx: t.gx, gy: t.gy, z: t.z, k: t.kind });
+        }
+        for (var j = 0; j < G.staged.length; j++) {
+          staged.push({ id: G.staged[j].id, k: G.staged[j].kind });
+        }
+        for (var m = 0; m < G.tray.length; m++) {
+          var it = G.tray[m];
+          if (it.popT > 0) continue;
+          tray.push({ id: it.id, k: it.kind });
+        }
+        for (var u = 0; u < G.undoStack.length; u++) {
+          var r = G.undoStack[u];
+          undo.push({ id: r.tileId, k: r.kind, o: r.orig });
+        }
+        return {
+          lv: G.level, sc: G.score, tl: G.tools, nx: G.nextUid,
+          t: tiles, s: staged, r: tray, u: undo
+        };
+      },
+      restore: function (d) {
+        if (!d || typeof d !== "object") return;
+        var lv = d.lv | 0, sc = d.sc | 0;
+        if (lv < 1 || lv > 99 || sc < 0) return;
+        if (!Array.isArray(d.t) || d.t.length > 200 || !Array.isArray(d.s) ||
+            !Array.isArray(d.r) || !Array.isArray(d.u)) return;
+
+        var tiles = [], i, maxId = 0;
+        for (i = 0; i < d.t.length; i++) {
+          if (!validTile(d.t[i])) return;
+          var t = d.t[i];
+          tiles.push({ id: t.id, gx: t.gx, gy: t.gy, z: t.z, kind: t.k, blocked: false, shake: 0 });
+          if (t.id > maxId) maxId = t.id;
+        }
+        var staged = [];
+        for (i = 0; i < d.s.length && i < 6; i++) {
+          var s = d.s[i];
+          if (!s || !isInt(s.id, 1, 1e9) || !isInt(s.k, 0, KINDS.length - 1)) return;
+          staged.push({ id: s.id, kind: s.k });
+          if (s.id > maxId) maxId = s.id;
+        }
+        var tray = [];
+        for (i = 0; i < d.r.length && i < SLOT_CAP; i++) {
+          var r = d.r[i];
+          if (!r || !isInt(r.id, 1, 1e9) || !isInt(r.k, 0, KINDS.length - 1)) return;
+          tray.push({ id: r.id, kind: r.k });
+          if (r.id > maxId) maxId = r.id;
+        }
+        var tools = d.tl && typeof d.tl === "object" ? d.tl : {};
+        var undo = [];
+        for (i = 0; i < d.u.length && i < 20; i++) {
+          var e = d.u[i];
+          if (!e || !isInt(e.id, 1, 1e9) || !isInt(e.k, 0, KINDS.length - 1)) continue;
+          var o = e.o || {};
+          if (o.type === "board") {
+            if (!isInt(o.gx, 0, 20) || !isInt(o.gy, 0, 20) || !isInt(o.z, 0, 9)) continue;
+            undo.push({ tileId: e.id, kind: e.k, orig: { type: "board", gx: o.gx, gy: o.gy, z: o.z } });
+          } else if (o.type === "staged") {
+            undo.push({ tileId: e.id, kind: e.k, orig: { type: "staged" } });
+          }
+        }
+
+        G.level = lv;
+        G.score = sc;
+        G.combo = 0;
+        G.comboTimer = 0;
+        G.trayShake = 0;
+        G.particles = [];
+        G.floats = [];
+        G.cursorId = null;
+        G.hoverId = null;
+        G.tools = {
+          undo: Math.max(0, Math.min(99, tools.undo | 0)),
+          stage: Math.max(0, Math.min(99, tools.stage | 0)),
+          shuffle: Math.max(0, Math.min(99, tools.shuffle | 0))
+        };
+        G.tiles = tiles;
+        G.tiles.sort(function (a, b) { return (a.z - b.z) || (a.gy - b.gy) || (a.gx - b.gx); });
+        G.staged = staged;
+        G.undoStack = undo;
+        G.nextUid = Math.max(maxId + 1, d.nx | 0, 1);
+        G.mode = "playing";
+        hideOverlays();
+        updateBlockedFlags();
+        G.tray = [];
+        layout();
+        for (i = 0; i < tray.length; i++) {
+          var sr = slotRect(i);
+          G.tray.push({
+            id: tray[i].id, kind: tray[i].kind,
+            fromX: sr.x, fromY: sr.y, x: sr.x, y: sr.y, tx: sr.x, ty: sr.y,
+            t: 1, flying: false, popT: 0, orig: { type: "board" }
+          });
+        }
+        ensureCursorValid();
+        syncHUD();
+        checkMatchesAndFail();
+      },
+      summary: function () {
+        return "第 " + G.level + " 关 · " + G.score + " 分";
+      }
+    });
+  })();
 })();
 </script>
 <!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->
