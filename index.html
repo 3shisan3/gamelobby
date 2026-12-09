@@ -106,6 +106,11 @@ button,input{font-family:inherit}
   position:absolute;top:10px;right:10px;z-index:2;padding:3px 10px;font-size:11px;
   border-radius:999px;background:rgba(0,0,0,.45);color:rgba(255,255,255,.92);backdrop-filter:blur(4px);
 }
+.badge.prog{
+  top:auto;bottom:10px;right:auto;left:10px;z-index:2;
+  max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:rgba(52,211,153,.22);color:#d1fae5;border:1px solid rgba(52,211,153,.55);
+}
 .star{
   position:absolute;top:8px;left:8px;z-index:3;width:32px;height:32px;border-radius:50%;
   border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.38);color:rgba(255,255,255,.65);
@@ -762,8 +767,37 @@ function writeJSON(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
 }
 
+/* ---------- 进度存档（gl-progress:v1） ---------- */
+const PROGRESS_PREFIX = 'gl_progress_';
+const PROGRESS_TTL = 7 * 24 * 60 * 60 * 1000; // 超过 7 天未动的进度不展示（不删除数据）
+function readProgressMap() {
+  const map = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || key.indexOf(PROGRESS_PREFIX) !== 0) continue;
+      const gid = key.slice(PROGRESS_PREFIX.length);
+      if (!gid) continue;
+      try {
+        const rec = JSON.parse(localStorage.getItem(key) || 'null');
+        if (!rec || typeof rec !== 'object') continue;
+        const t = Number(rec.t) || 0;
+        if (!t || Date.now() - t > PROGRESS_TTL) continue;
+        const id = (typeof rec.gid === 'string' && rec.gid) ? rec.gid : gid;
+        map[id] = { s: typeof rec.s === 'string' ? rec.s : '' };
+      } catch (e) {}
+    }
+  } catch (e) {} // 隐私模式禁用 localStorage 时静默跳过
+  return map;
+}
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 let favs = readJSON(FAV_KEY, []).filter((id) => GAMES.some((g) => g.id === id));
 let recent = readJSON(RECENT_KEY, []).filter((id) => GAMES.some((g) => g.id === id));
+let progress = readProgressMap();
 
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 
@@ -775,7 +809,8 @@ function play(id) {
   if (!game) return;
   recent = [id].concat(recent.filter((x) => x !== id)).slice(0, RECENT_MAX);
   saveRecent();
-  location.href = 'games/' + encodeURIComponent(id) + '/index.html?from=lobby';
+  location.href = 'games/' + encodeURIComponent(id) + '/index.html?from=lobby' +
+    (progress[id] ? '&resume=1' : '');
 }
 
 function toggleFav(id, ev) {
@@ -805,12 +840,15 @@ function cardEl(game) {
   const fav = favs.includes(game.id);
   const c0 = (game.color && game.color[0]) || '#6d7dff';
   const c1 = (game.color && game.color[1]) || '#41c4ff';
+  const prog = progress[game.id];
 
   el.innerHTML =
     '<div class="cover" style="background:linear-gradient(135deg,' + c0 + ',' + c1 + ')">' +
       '<button class="star' + (fav ? ' on' : '') + '" title="' + (fav ? '取消收藏' : '加入收藏') + '" ' +
         'aria-label="' + (fav ? '取消收藏' : '加入收藏') + '">' + (fav ? '★' : '☆') + '</button>' +
       '<span class="badge">' + game.category + '</span>' +
+      (prog ? '<span class="badge prog">' +
+        (prog.s ? '继续 · ' + escHtml(prog.s) : '继续上次进度') + '</span>' : '') +
       '<span class="emoji">' + (game.emoji || '🎮') + '</span>' +
     '</div>' +
     '<div class="info">' +
@@ -868,6 +906,7 @@ function renderRecent() {
 }
 
 function render() {
+  progress = readProgressMap();
   renderRecent();
   renderChips();
 
@@ -909,6 +948,9 @@ $('#btnRandom').addEventListener('click', () => {
   const pick = (pool.length ? pool : GAMES)[Math.floor(Math.random() * (pool.length ? pool.length : GAMES.length))];
   if (pick) play(pick.id);
 });
+
+// 从游戏返回（含 bfcache 恢复）时刷新进度徽标
+window.addEventListener('pageshow', (ev) => { if (ev.persisted) render(); });
 
 render();
 </script>
