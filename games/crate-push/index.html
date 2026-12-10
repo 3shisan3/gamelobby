@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推箱入库 · 把木箱推进虚线框的仓库解谜</title>
+<!--
+  素材许可（全部 CC0，作者 Kenney）：
+  wall.png / floor.png / goal.png / crate.png / player.png —— CC0 —— Kenney
+  audio/push.ogg / blocked.ogg / clear.ogg / win.ogg / click.ogg —— CC0 —— Kenney
+  代码为本站自写，玩法规格自定，不复制任何在售游戏的美术与关卡。
+-->
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden}
+  body{background:#0b0f18;color:#e6edf7;font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+       background-image:radial-gradient(700px 420px at 15% -10%,rgba(245,158,11,.14),transparent 62%),
+                        radial-gradient(600px 400px at 96% 8%,rgba(56,189,248,.12),transparent 60%)}
+  #app{height:100%;display:flex;flex-direction:column;gap:8px;padding:8px 12px 10px;max-width:900px;margin:0 auto}
+  header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;padding-left:130px}
+  .stat{font-size:13px;color:#cbd5e1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+        border-radius:999px;padding:5px 10px;white-space:nowrap}
+  .stat b{color:#fbbf24;font-weight:700}
+  .acts{margin-left:auto;display:flex;gap:6px}
+  .btn{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#e6edf7;
+       border-radius:10px;font-family:inherit;font-size:13px;padding:7px 12px;min-height:36px;cursor:pointer;transition:.15s}
+  .btn:hover{background:rgba(255,255,255,.14)}
+  .btn:active{transform:translateY(1px)}
+  #main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+  #board{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  canvas{display:block;border-radius:14px;background:#1b2131;touch-action:none;
+         box-shadow:0 18px 44px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.06) inset}
+  #pad{flex:none;display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px);gap:6px}
+  #pad button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#e6edf7;
+              border-radius:12px;font-size:18px;font-family:inherit;cursor:pointer;user-select:none;touch-action:manipulation}
+  #pad button:active{background:rgba(251,191,36,.3)}
+  #pad .up{grid-area:1/2} #pad .left{grid-area:2/1} #pad .right{grid-area:2/3} #pad .down{grid-area:3/2}
+  #pad .mid{grid-area:2/2;display:flex;align-items:center;justify-content:center;font-size:11px;color:#94a3b8;
+            border:0;background:transparent;pointer-events:none}
+  .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;
+      background:rgba(6,10,18,.84);backdrop-filter:blur(3px)}
+  .card{width:100%;max-width:330px;text-align:center;background:linear-gradient(165deg,#18202f,#101623);
+        border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:20px 18px 18px;
+        box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  .card h1{margin:0 0 8px;font-size:23px;letter-spacing:.04em;color:#fde68a}
+  .card p{margin:0 0 8px;font-size:13px;line-height:1.65;color:#b6c2d6}
+  .card .tip{font-size:11.5px;color:#8492aa;margin-bottom:14px}
+  .card .big{font-size:26px;font-weight:700;color:#fbbf24;margin:4px 0 2px}
+  .card .big small{font-size:13px;font-weight:400;color:#94a3b8}
+  .card button{width:100%;margin-top:8px;border:0;border-radius:999px;padding:12px 0;font-size:15px;
+               font-family:inherit;font-weight:600;cursor:pointer;color:#1b1206;
+               background:linear-gradient(135deg,#fbbf24,#f97316)}
+  .card button.ghost{background:rgba(255,255,255,.08);color:#e6edf7;border:1px solid rgba(255,255,255,.16);font-weight:500}
+  .card button:active{transform:translateY(1px)}
+  .hidden{display:none!important}
+  .row{display:flex;gap:8px}
+  .row button{margin-top:8px}
+  .lvs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 4px}
+  .lvs span{min-width:30px;padding:5px 7px;border-radius:8px;font-size:12px;color:#94a3b8;
+            border:1px dashed rgba(255,255,255,.18)}
+  .lvs span.on{color:#0f172a;background:#fbbf24;border-color:transparent;font-weight:700}
+  @media (min-width:1140px){
+    header{padding-left:0}
+  }
+  @media (max-width:1140px){
+    header{padding-right:104px}
+  }
+  @media (max-width:640px){
+    header{padding-left:0;padding-right:0;margin-top:34px}
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    #app{padding:6px 10px}
+    header{padding-left:130px;padding-right:104px;gap:6px}
+    .stat{font-size:12px;padding:4px 8px}
+    #main{flex-direction:row;gap:14px}
+    #pad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px)}
+    .card{padding:14px 16px}
+    .card h1{font-size:19px;margin-bottom:6px}
+    .card p{font-size:12px;margin-bottom:6px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="stat">第 <b id="lvNum">1</b> / <span id="lvTotal">10</span> 关</div>
+    <div class="stat">步数 <b id="score">0</b></div>
+    <div class="stat">最佳 <b id="best">—</b></div>
+    <div class="acts">
+      <button class="btn" id="btnUndo" type="button">撤销</button>
+      <button class="btn" id="btnPause" type="button">暂停</button>
+      <button class="btn" id="btnRestart" type="button">重开</button>
+    </div>
+  </header>
+  <main id="main">
+    <div id="board"><canvas id="cv" width="480" height="480" aria-label="推箱入库游戏画面"></canvas></div>
+    <div id="pad">
+      <button class="up" type="button" data-dir="up" aria-label="向上">▲</button>
+      <button class="left" type="button" data-dir="left" aria-label="向左">◀</button>
+      <button class="mid" type="button" tabindex="-1">移动</button>
+      <button class="right" type="button" data-dir="right" aria-label="向右">▶</button>
+      <button class="down" type="button" data-dir="down" aria-label="向下">▼</button>
+    </div>
+  </main>
+</div>
+
+<div id="start" class="ov">
+  <div class="card">
+    <h1>推箱入库</h1>
+    <p>把木箱推到地上的虚线框里，全部归位就过关；箱子推进墙角就只能撤销。</p>
+    <div class="lvs" id="lvList"></div>
+    <p class="tip">方向键 / WASD 移动 · 滑动屏幕 · Z 撤销 · P 暂停</p>
+    <button id="btnStart" type="button">开始游戏</button>
+  </div>
+</div>
+
+<div id="clear" class="ov hidden">
+  <div class="card">
+    <h1>入库完成</h1>
+    <div class="big"><span id="clearMoves">0</span><small> 步</small></div>
+    <p id="clearBest">本关最佳 0 步</p>
+    <div class="row">
+      <button id="btnNext" type="button">下一关</button>
+      <button id="btnReplay" type="button" class="ghost">重玩本关</button>
+    </div>
+    <button type="button" class="ghost" onclick="glBackToLobby()">← 返回游戏大厅</button>
+  </div>
+</div>
+
+<div id="pause" class="ov hidden">
+  <div class="card">
+    <h1>已暂停</h1>
+    <p>当前第 <span id="pauseLv">1</span> 关 · 步数 <span id="pauseMoves">0</span></p>
+    <p class="tip">按 P 或 Esc 继续</p>
+    <button id="btnResume" type="button">继续</button>
+    <button id="btnPauseRestart" type="button" class="ghost">重开本关</button>
+    <button type="button" class="ghost" onclick="glBackToLobby()">← 返回游戏大厅</button>
+  </div>
+</div>
+
+<div id="win" class="ov hidden">
+  <div class="card">
+    <h1>十关全清</h1>
+    <div class="big"><span id="winMoves">0</span><small> 步</small></div>
+    <p>仓库全部入库，你把每一箱都归了位。</p>
+    <button id="btnAgain" type="button">再来一次</button>
+    <button type="button" class="ghost" onclick="glBackToLobby()">← 返回游戏大厅</button>
+  </div>
+</div>
+
+<img id="spWall" src="assets/wall.png" alt="" class="hidden">
+<img id="spFloor" src="assets/floor.png" alt="" class="hidden">
+<img id="spGoal" src="assets/goal.png" alt="" class="hidden">
+<img id="spCrate" src="assets/crate.png" alt="" class="hidden">
+<img id="spPlayer" src="assets/player.png" alt="" class="hidden">
+<audio id="sndPush" src="assets/audio/push.ogg" preload="auto"></audio>
+<audio id="sndBlocked" src="assets/audio/blocked.ogg" preload="auto"></audio>
+<audio id="sndClear" src="assets/audio/clear.ogg" preload="auto"></audio>
+<audio id="sndWin" src="assets/audio/win.ogg" preload="auto"></audio>
+<audio id="sndClick" src="assets/audio/click.ogg" preload="auto"></audio>
+
+<script>
+'use strict';
+/* ================= 关卡 ================= */
+var LEVELS = [
+  ["#######",
+   "#     #",
+   "# @$. #",
+   "#     #",
+   "#######"],
+
+  ["#######",
+   "#  .  #",
+   "#     #",
+   "#  $  #",
+   "#  @  #",
+   "#######"],
+
+  ["########",
+   "#      #",
+   "# .$ @ #",
+   "#      #",
+   "# .$   #",
+   "#      #",
+   "########"],
+
+  ["#########",
+   "#       #",
+   "#  $ $  #",
+   "#  . .  #",
+   "#   @   #",
+   "#       #",
+   "#########"],
+
+  ["########",
+   "#   #  #",
+   "# $ # .#",
+   "# @    #",
+   "#   $ .#",
+   "#      #",
+   "########"],
+
+  ["#########",
+   "#       #",
+   "#  ###  #",
+   "#  $ .  #",
+   "#  @    #",
+   "#  $ .  #",
+   "#       #",
+   "#########"],
+
+  ["##########",
+   "#        #",
+   "#  #  #  #",
+   "# .$  $  #",
+   "#  @   . #",
+   "#  $  #  #",
+   "# .   #  #",
+   "#        #",
+   "##########"],
+
+  ["#########",
+   "#  ...  #",
+   "#  $$$  #",
+   "#   @   #",
+   "#       #",
+   "#########"],
+
+  ["##########",
+   "#      # #",
+   "# $##  # #",
+   "#  @ .   #",
+   "# $      #",
+   "#      . #",
+   "##########"],
+
+  ["##########",
+   "#    #   #",
+   "# $  # . #",
+   "#    #   #",
+   "#   @    #",
+   "# $  # . #",
+   "#    #   #",
+   "##########"]
+];
+
+/* ================= 状态 ================= */
+var KEY_BEST = 'gl_crate-push_best';
+var cv = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+var boardEl = document.getElementById('board');
+var scoreEl = document.getElementById('score');
+var bestEl = document.getElementById('best');
+var lvNumEl = document.getElementById('lvNum');
+var lvTotalEl = document.getElementById('lvTotal');
+var elStart = document.getElementById('start');
+var elClear = document.getElementById('clear');
+var elPause = document.getElementById('pause');
+var elWin = document.getElementById('win');
+
+var IMG = {
+  wall: document.getElementById('spWall'),
+  floor: document.getElementById('spFloor'),
+  goal: document.getElementById('spGoal'),
+  crate: document.getElementById('spCrate'),
+  player: document.getElementById('spPlayer')
+};
+var SND = {
+  push: document.getElementById('sndPush'),
+  blocked: document.getElementById('sndBlocked'),
+  clear: document.getElementById('sndClear'),
+  win: document.getElementById('sndWin'),
+  click: document.getElementById('sndClick')
+};
+
+var mode = 'menu';          // menu | play | paused | clear | won
+var levelIndex = 0;
+var rows = 5, cols = 7, tile = 40, dpr = 1;
+var walls = null, goals = null, boxes = null;
+var player = { r: 0, c: 0 };
+var moves = 0, totalMoves = 0;
+var undoStack = [];
+var best = {};
+var tick = 0;
+
+/* ================= 存档：本关最少步 ================= */
+function loadBest() {
+  try {
+    var raw = localStorage.getItem(KEY_BEST);
+    if (!raw) return;
+    var d = JSON.parse(raw);
+    if (d && typeof d === 'object') best = d;
+  } catch (e) {}
+}
+function saveBest() {
+  try { localStorage.setItem(KEY_BEST, JSON.stringify(best)); } catch (e) {}
+}
+
+/* ================= 音效 ================= */
+function play(name) {
+  var a = SND[name];
+  if (!a) return;
+  try {
+    a.currentTime = 0;
+    var p = a.play();
+    if (p && p.catch) p.catch(function () {});
+  } catch (e) {}
+}
+
+/* ================= 关卡装载 ================= */
+function key(r, c) { return r + ',' + c; }
+
+function parseLevel(map) {
+  walls = {};
+  goals = {};
+  boxes = {};
+  rows = map.length;
+  cols = 0;
+  for (var r = 0; r < map.length; r++) {
+    if (map[r].length > cols) cols = map[r].length;
+  }
+  var boxList = [];
+  for (var rr = 0; rr < rows; rr++) {
+    var line = map[rr];
+    for (var cc = 0; cc < cols; cc++) {
+      var ch = line.charAt(cc) || '#';
+      var k = key(rr, cc);
+      if (ch === '#') { walls[k] = 1; continue; }
+      if (ch === '.' || ch === '*' || ch === '+') goals[k] = 1;
+      if (ch === '$' || ch === '*') boxList.push({ r: rr, c: cc });
+      if (ch === '@' || ch === '+') player = { r: rr, c: cc };
+    }
+  }
+  boxes = boxList;
+}
+
+function loadLevel(i, keepMoves) {
+  levelIndex = Math.max(0, Math.min(LEVELS.length - 1, i));
+  parseLevel(LEVELS[levelIndex]);
+  moves = 0;
+  undoStack = [];
+  lvNumEl.textContent = String(levelIndex + 1);
+  lvTotalEl.textContent = String(LEVELS.length);
+  updateHud();
+  fit();
+  draw();
+}
+
+function newGame(fromIndex) {
+  if (window.glProgress) { try { glProgress.clear(); } catch (e) {} }
+  totalMoves = 0;
+  loadLevel(fromIndex || 0);
+  mode = 'play';
+  elStart.classList.add('hidden');
+  elClear.classList.add('hidden');
+  elPause.classList.add('hidden');
+  elWin.classList.add('hidden');
+  draw();
+}
+
+/* ================= 玩法 ================= */
+function onGoal(r, c) { return !!goals[key(r, c)]; }
+
+function boxAt(r, c) {
+  for (var i = 0; i < boxes.length; i++) {
+    if (boxes[i].r === r && boxes[i].c === c) return i;
+  }
+  return -1;
+}
+
+function move(dr, dc) {
+  if (mode !== 'play') return;
+  var nr = player.r + dr, nc = player.c + dc;
+  var nk = key(nr, nc);
+  if (walls[nk] || nr < 0 || nc < 0 || nr >= rows || nc >= cols) {
+    play('blocked');
+    return;
+  }
+  var bi = boxAt(nr, nc);
+  if (bi >= 0) {
+    var br = nr + dr, bc = nc + dc;
+    var bk = key(br, bc);
+    if (walls[bk] || boxAt(br, bc) >= 0 || br < 0 || bc < 0 || br >= rows || bc >= cols) {
+      play('blocked');
+      return;
+    }
+    boxes[bi].r = br;
+    boxes[bi].c = bc;
+    undoStack.push({ pr: player.r, pc: player.c, bi: bi, br: nr, bc: nc, pushed: true });
+    play('push');
+  } else {
+    undoStack.push({ pr: player.r, pc: player.c, bi: -1, pushed: false });
+    play('click');
+  }
+  player.r = nr;
+  player.c = nc;
+  moves++;
+  updateHud();
+  draw();
+  checkClear();
+}
+
+function undo() {
+  if (mode !== 'play' || !undoStack.length) return;
+  var h = undoStack.pop();
+  player.r = h.pr;
+  player.c = h.pc;
+  if (h.pushed && h.bi >= 0 && boxes[h.bi]) {
+    boxes[h.bi].r = h.br;
+    boxes[h.bi].c = h.bc;
+  }
+  moves = Math.max(0, moves - 1);
+  updateHud();
+  draw();
+}
+
+function checkClear() {
+  for (var i = 0; i < boxes.length; i++) {
+    if (!onGoal(boxes[i].r, boxes[i].c)) return;
+  }
+  mode = 'clear';
+  var cur = best[levelIndex];
+  if (typeof cur !== 'number' || moves < cur) {
+    best[levelIndex] = moves;
+    saveBest();
+  }
+  document.getElementById('clearMoves').textContent = String(moves);
+  document.getElementById('clearBest').textContent =
+    '本关最佳 ' + best[levelIndex] + ' 步';
+  var isLast = levelIndex >= LEVELS.length - 1;
+  document.getElementById('btnNext').textContent = isLast ? '查看结果' : '下一关';
+  elClear.classList.remove('hidden');
+  play(isLast ? 'win' : 'clear');
+  draw();
+}
+
+function nextLevel() {
+  elClear.classList.add('hidden');
+  totalMoves += moves;
+  if (levelIndex >= LEVELS.length - 1) {
+    finishAll();
+    return;
+  }
+  loadLevel(levelIndex + 1);
+  mode = 'play';
+  draw();
+}
+
+function finishAll() {
+  mode = 'won';
+  document.getElementById('winMoves').textContent = String(totalMoves);
+  elWin.classList.remove('hidden');
+  play('win');
+  draw();
+}
+
+function restartLevel() {
+  loadLevel(levelIndex);
+  mode = 'play';
+  elClear.classList.add('hidden');
+  elPause.classList.add('hidden');
+  draw();
+}
+
+function togglePause(force) {
+  if (mode === 'play') {
+    mode = 'paused';
+    document.getElementById('pauseLv').textContent = String(levelIndex + 1);
+    document.getElementById('pauseMoves').textContent = String(moves);
+    elPause.classList.remove('hidden');
+    play('click');
+  } else if (mode === 'paused' && force !== true) {
+    resume();
+  }
+}
+
+function resume() {
+  mode = 'play';
+  elPause.classList.add('hidden');
+  draw();
+}
+
+/* ================= HUD ================= */
+function updateHud() {
+  scoreEl.textContent = String(moves);
+  var b = best[levelIndex];
+  bestEl.textContent = (typeof b === 'number') ? (b + ' 步') : '—';
+}
+
+/* ================= 渲染 ================= */
+function fit() {
+  var availW = Math.max(200, boardEl.clientWidth - 4);
+  var availH = Math.max(160, boardEl.clientHeight - 4);
+  tile = Math.floor(Math.min(availW / cols, availH / rows, 76));
+  if (tile < 22) tile = 22;
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  var w = tile * cols, h = tile * rows;
+  cv.style.width = w + 'px';
+  cv.style.height = h + 'px';
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+}
+
+function draw() {
+  if (!walls) return;
+  var w = tile * cols, h = tile * rows;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.imageSmoothingEnabled = true;
+
+  var r, c, x, y;
+  for (r = 0; r < rows; r++) {
+    for (c = 0; c < cols; c++) {
+      x = c * tile; y = r * tile;
+      if (IMG.floor.complete && IMG.floor.naturalWidth) ctx.drawImage(IMG.floor, x, y, tile, tile);
+      else { ctx.fillStyle = '#2a3244'; ctx.fillRect(x, y, tile, tile); }
+      if (onGoal(r, c)) {
+        ctx.fillStyle = 'rgba(251,191,36,.18)';
+        ctx.fillRect(x, y, tile, tile);
+        if (IMG.goal.complete && IMG.goal.naturalWidth) {
+          ctx.drawImage(IMG.goal, x, y, tile, tile);
+        }
+        ctx.strokeStyle = 'rgba(251,191,36,.85)';
+        ctx.lineWidth = Math.max(2, tile * 0.045);
+        ctx.strokeRect(x + tile * 0.2, y + tile * 0.2, tile * 0.6, tile * 0.6);
+      }
+    }
+  }
+
+  for (var i = 0; i < boxes.length; i++) {
+    x = boxes[i].c * tile; y = boxes[i].r * tile;
+    if (IMG.crate.complete && IMG.crate.naturalWidth) ctx.drawImage(IMG.crate, x, y, tile, tile);
+    else { ctx.fillStyle = '#b45309'; ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4); }
+    if (onGoal(boxes[i].r, boxes[i].c)) {
+      var pulse = 0.55 + 0.45 * Math.sin(tick / 220);
+      ctx.strokeStyle = 'rgba(251,191,36,' + pulse.toFixed(2) + ')';
+      ctx.lineWidth = Math.max(2, tile * 0.055);
+      ctx.beginPath();
+      ctx.arc(x + tile / 2, y + tile / 2, tile * 0.36, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  x = player.c * tile; y = player.r * tile;
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.ellipse(x + tile / 2, y + tile * 0.9, tile * 0.3, tile * 0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  var bob = Math.sin(tick / 340) * tile * 0.02;
+  if (IMG.player.complete && IMG.player.naturalWidth) {
+    ctx.drawImage(IMG.player, x, y + bob, tile, tile);
+  } else {
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.arc(x + tile / 2, y + tile / 2, tile * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (r = 0; r < rows; r++) {
+    for (c = 0; c < cols; c++) {
+      if (!walls[key(r, c)]) continue;
+      x = c * tile; y = r * tile;
+      if (IMG.wall.complete && IMG.wall.naturalWidth) ctx.drawImage(IMG.wall, x, y, tile, tile);
+      else { ctx.fillStyle = '#7f1d1d'; ctx.fillRect(x, y, tile, tile); }
+    }
+  }
+}
+
+function loop() {
+  tick += 16;
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* ================= 输入 ================= */
+var KEYMAP = {
+  ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
+  w: [-1, 0], s: [1, 0], a: [0, -1], d: [0, 1],
+  W: [-1, 0], S: [1, 0], A: [0, -1], D: [0, 1]
+};
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+    e.preventDefault();
+    if (mode === 'play' || mode === 'paused') togglePause();
+    return;
+  }
+  if (mode === 'clear') {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nextLevel(); }
+    return;
+  }
+  if (mode === 'won') {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); newGame(0); }
+    return;
+  }
+  if (mode === 'menu') {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); newGame(0); }
+    return;
+  }
+  if (mode === 'paused') return;
+  if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); undo(); return; }
+  if (e.key === 'r' || e.key === 'R') { e.preventDefault(); restartLevel(); return; }
+  var mv = KEYMAP[e.key];
+  if (mv) {
+    e.preventDefault();
+    move(mv[0], mv[1]);
+  }
+});
+
+document.getElementById('pad').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-dir]');
+  if (!b) return;
+  var map = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
+  var mv = map[b.getAttribute('data-dir')];
+  if (mv) move(mv[0], mv[1]);
+});
+
+/* 滑动手势 */
+var touchStart = null;
+cv.addEventListener('pointerdown', function (e) {
+  touchStart = { x: e.clientX, y: e.clientY };
+});
+cv.addEventListener('pointerup', function (e) {
+  if (!touchStart) return;
+  var dx = e.clientX - touchStart.x;
+  var dy = e.clientY - touchStart.y;
+  touchStart = null;
+  if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
+  if (Math.abs(dx) > Math.abs(dy)) move(0, dx > 0 ? 1 : -1);
+  else move(dy > 0 ? 1 : -1, 0);
+});
+
+/* 按钮 */
+document.getElementById('btnStart').addEventListener('click', function () { newGame(0); });
+document.getElementById('btnUndo').addEventListener('click', undo);
+document.getElementById('btnPause').addEventListener('click', function () { togglePause(); });
+document.getElementById('btnRestart').addEventListener('click', restartLevel);
+document.getElementById('btnNext').addEventListener('click', nextLevel);
+document.getElementById('btnReplay').addEventListener('click', restartLevel);
+document.getElementById('btnResume').addEventListener('click', resume);
+document.getElementById('btnPauseRestart').addEventListener('click', restartLevel);
+document.getElementById('btnAgain').addEventListener('click', function () { newGame(0); });
+
+window.addEventListener('resize', function () { fit(); draw(); });
+window.addEventListener('blur', function () { if (mode === 'play') togglePause(); });
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden && mode === 'play') togglePause();
+});
+
+/* ================= 启动 ================= */
+loadBest();
+parseLevel(LEVELS[0]);
+lvTotalEl.textContent = String(LEVELS.length);
+lvNumEl.textContent = '1';
+updateHud();
+fit();
+draw();
+requestAnimationFrame(loop);
+
+/* 关卡预览点 */
+(function () {
+  var list = document.getElementById('lvList');
+  var html = '';
+  for (var i = 0; i < LEVELS.length; i++) {
+    html += '<span' + (i === 0 ? ' class="on"' : '') + '>' + (i + 1) + '</span>';
+  }
+  list.innerHTML = html;
+})();
+
+/* 进度存档适配段（gl-progress，不改玩法）
+ * 构建层会给页面注入进度运行时（window.glProgress）；
+ * 单独双击打开本文件时没有运行时，这里自动跳过，不影响游戏。 */
+(function () {
+  if (!window.glProgress) return;
+  glProgress.bind({
+    snapshot: function () {
+      // 进行中：保存关卡、步数、箱子与角色位置；开始页保留待续档；通关清档
+      if (mode === 'play') {
+        var bs = [];
+        for (var i = 0; i < boxes.length; i++) bs.push([boxes[i].r, boxes[i].c]);
+        return { l: levelIndex, m: moves, p: [player.r, player.c], b: bs, t: totalMoves };
+      }
+      if (mode === 'clear') return { l: levelIndex, m: moves, c: 1, t: totalMoves };
+      if (mode === 'won') return false;
+      return null;
+    },
+    restore: function (d) {
+      if (!d || typeof d.l !== 'number' || d.l < 0 || d.l >= LEVELS.length) return;
+      loadLevel(d.l);
+      totalMoves = (typeof d.t === 'number' && isFinite(d.t)) ? d.t : 0;
+      if (Array.isArray(d.b) && d.b.length === boxes.length) {
+        var okBoxes = true;
+        for (var i = 0; i < d.b.length; i++) {
+          var br = d.b[i][0], bc = d.b[i][1];
+          if (walls[key(br, bc)] || br < 0 || bc < 0 || br >= rows || bc >= cols) { okBoxes = false; break; }
+          boxes[i].r = br;
+          boxes[i].c = bc;
+        }
+        if (!okBoxes) { loadLevel(d.l); return; }
+      }
+      if (Array.isArray(d.p)) {
+        var pr = d.p[0], pc = d.p[1];
+        if (!walls[key(pr, pc)] && pr >= 0 && pc >= 0 && pr < rows && pc < cols) {
+          player.r = pr; player.c = pc;
+        }
+      }
+      moves = (typeof d.m === 'number' && isFinite(d.m)) ? d.m : 0;
+      undoStack = [];
+      elStart.classList.add('hidden');
+      elClear.classList.add('hidden');
+      elPause.classList.add('hidden');
+      elWin.classList.add('hidden');
+      if (d.c === 1) {
+        mode = 'clear';
+        document.getElementById('clearMoves').textContent = String(moves);
+        document.getElementById('clearBest').textContent =
+          '本关最佳 ' + (typeof best[d.l] === 'number' ? best[d.l] : moves) + ' 步';
+        document.getElementById('btnNext').textContent =
+          d.l >= LEVELS.length - 1 ? '查看结果' : '下一关';
+        elClear.classList.remove('hidden');
+      } else {
+        mode = 'play';
+      }
+      updateHud();
+      fit();
+      draw();
+    },
+    summary: function () {
+      return '第 ' + (levelIndex + 1) + ' 关 · ' + moves + ' 步';
+    }
+  });
+})();
+</script>
+<!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->
+<a id="gl-back-lobby" href="../" title="返回游戏大厅" aria-label="返回游戏大厅" style="position:fixed;top:8px;left:8px;z-index:2147483000;display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(15,23,42,.72);color:#fff;font:600 12px/1.4 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);text-decoration:none;white-space:nowrap;cursor:pointer">← 返回游戏大厅</a>
+<script>
+/* gl-back-lobby:v1 —— 返回游戏大厅统一出口。
+   宿主是游戏大厅窗口（iframe）或离线游戏盒时交给宿主关闭游戏；
+   独立页面（站点 / 静态大厅）则回到大厅所在目录。
+   静态大厅用 ?from=lobby 进游戏时，大厅首页在 games/ 的上一级，故走 ../../。 */
+(function () {
+  function lobbyTarget() {
+    try {
+      if (/[?&]from=lobby/.test(location.search || '')) return '../../';
+    } catch (e) {}
+    return '../';
+  }
+  function backToLobby() {
+    try {
+      var w = window.parent;
+      if (w && w !== window) {
+        var fn = null;
+        try {
+          if (typeof w.closeGame === 'function') fn = 'closeGame';
+          else if (typeof w.backToMenu === 'function') fn = 'backToMenu';
+          else if (typeof w.backToLobby === 'function') fn = 'backToLobby';
+        } catch (e) {}
+        if (fn) {
+          try { w[fn](); return; } catch (e2) {}
+        }
+        try { w.postMessage({ type: 'gl:back-to-lobby' }, '*'); } catch (e3) {}
+        setTimeout(function () { location.href = lobbyTarget(); }, 400);
+        return;
+      }
+    } catch (e) {}
+    location.href = lobbyTarget();
+  }
+  var el = document.getElementById('gl-back-lobby');
+  if (el) el.addEventListener('click', function (e) { e.preventDefault(); backToLobby(); });
+  window.glBackToLobby = backToLobby;
+})();
+</script>
+<!-- /gl-back-lobby:v1 -->
+</body>
+</html>
