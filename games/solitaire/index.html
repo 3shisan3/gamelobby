@@ -18,7 +18,7 @@
       radial-gradient(900px 600px at 50% -10%, rgba(52,211,153,.18), transparent 60%),
       radial-gradient(700px 500px at 100% 110%, rgba(16,185,129,.14), transparent 60%),
       linear-gradient(170deg,#06281f 0%,#041a15 60%,#020f0c 100%);
-    color:#e9f7f1;min-height:100dvh;display:flex;justify-content:center;padding:8px 8px 20px;
+    color:#e9f7f1;min-height:100dvh;display:flex;justify-content:center;padding:8px 8px 22px;
     user-select:none;-webkit-user-select:none;touch-action:manipulation;
   }
   .wrap{display:flex;flex-direction:column;gap:7px;align-items:center}
@@ -27,21 +27,26 @@
   .brand em{font-style:normal;font-size:10px;letter-spacing:2px;color:#6ee7b7;font-weight:700}
   .hbtns{display:flex;gap:6px}
   .hbtn{appearance:none;border:1px solid rgba(110,231,183,.3);background:rgba(6,78,59,.65);color:#d1fae5;
-    font:700 13px/1 inherit;padding:8px 12px;border-radius:10px;cursor:pointer;letter-spacing:1px}
+    font:700 13px/1 inherit;padding:8px 11px;border-radius:10px;cursor:pointer;letter-spacing:1px}
   .hbtn:hover{background:rgba(6,95,70,.85)}
   .hbtn:active{transform:translateY(1px)}
 
-  .hud{width:100%;max-width:860px;display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .hud{width:100%;max-width:860px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
   .stat{background:rgba(4,60,44,.55);border:1px solid rgba(110,231,183,.18);border-radius:11px;
     padding:4px 3px 3px;text-align:center}
   .stat b{display:block;font-size:17px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
   .stat span{display:block;font-size:9px;letter-spacing:2px;color:#6ee7b7;margin-top:1px}
+
+  .meta{width:100%;max-width:860px;display:flex;justify-content:center;gap:14px;flex-wrap:wrap;
+    font-size:10.5px;color:#7fb8a3;letter-spacing:.3px;padding:0 2px}
+  .meta b{color:#fbbf24;font-weight:800;letter-spacing:1px}
 
   .board{
     position:relative;border-radius:18px;padding:8px;
     background:linear-gradient(165deg,rgba(13,148,106,.30),rgba(4,47,35,.55));
     border:1px solid rgba(110,231,183,.22);
     box-shadow:0 20px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06),0 0 60px rgba(16,185,129,.10);
+    touch-action:pan-y;
   }
   .row{display:grid;grid-template-columns:repeat(7,var(--cw));gap:var(--gap)}
   .row.top{margin-bottom:13px}
@@ -96,16 +101,17 @@
   .ov{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:16px;
     background:rgba(1,12,9,.74);backdrop-filter:blur(4px)}
   .ov.on{display:flex}
-  .modal{width:min(92vw,410px);max-height:92vh;overflow:auto;border-radius:20px;padding:26px 22px 20px;text-align:center;
+  .modal{width:min(92vw,420px);max-height:94vh;overflow:auto;border-radius:20px;padding:24px 22px 18px;text-align:center;
     background:linear-gradient(165deg,rgba(8,64,48,.98),rgba(2,28,21,.99));
     border:1.5px solid rgba(110,231,183,.42);box-shadow:0 26px 80px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07)}
   .modal h1{font-size:25px;letter-spacing:5px;color:#ecfdf5;margin-bottom:4px}
   .modal h2{font-size:22px;letter-spacing:3px;color:#fbbf24;margin-bottom:8px}
   .modal p{font-size:12.5px;line-height:1.85;color:#a7d8c7;margin:6px 0}
   .rules{text-align:left;background:rgba(1,25,19,.55);border:1px solid rgba(110,231,183,.16);border-radius:12px;
-    padding:9px 13px;margin:12px 0;font-size:11.5px;line-height:1.9;color:#b9e6d6}
+    padding:9px 13px;margin:11px 0;font-size:11.5px;line-height:1.9;color:#b9e6d6}
   .rules b{color:#fbbf24}
-  .big{appearance:none;width:100%;margin-top:10px;border:0;border-radius:12px;padding:14px;
+  .rules .sub{color:#7fb8a3;font-size:10.5px}
+  .big{appearance:none;width:100%;margin-top:9px;border:0;border-radius:12px;padding:13px;
     background:linear-gradient(135deg,#34d399,#0d9488);color:#03241b;font:900 16px/1 inherit;letter-spacing:3px;
     cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,.35)}
   .big:active{transform:translateY(1px)}
@@ -119,11 +125,22 @@
     font-size:13px;font-weight:700;padding:10px 18px;border-radius:999px;opacity:0;pointer-events:none;
     transition:all .25s;white-space:nowrap}
   .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  .diffpick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 7px}
+  .diffbtn{appearance:none;border:1px solid rgba(110,231,183,.3);background:rgba(2,35,26,.7);color:#b9e6d6;
+    font:700 13px/1 inherit;padding:11px 4px;border-radius:10px;cursor:pointer;letter-spacing:1px}
+  .diffbtn.on{background:linear-gradient(135deg,#34d399,#0d9488);color:#03241b;border-color:transparent;
+    box-shadow:0 6px 18px rgba(16,185,129,.3)}
+  .diffdesc{font-size:11.5px;color:#a7d8c7;line-height:1.65;min-height:36px}
+  .bestline{font-size:12px;color:#fbbf24;margin-top:8px;letter-spacing:.5px}
+
   @media (max-width:400px){
     .brand{font-size:17px;letter-spacing:2px}
-    .hbtn{padding:7px 9px;font-size:12px}
-    .act{font-size:11.5px}
+    .hbtn{padding:7px 8px;font-size:11.5px;letter-spacing:0}
+    .act{font-size:11.5px;padding:9px 2px}
     .stat b{font-size:15px}
+    .meta{font-size:9.5px;gap:8px}
+    .modal{padding:20px 16px 14px}
   }
 </style>
 <!-- gl-progress:v1 进度存档统一出口（勿删本段） -->
@@ -243,8 +260,9 @@
   <header>
     <div class="brand">纸牌接龙 <em>SOLITAIRE</em></div>
     <div class="hbtns">
-      <button class="hbtn" id="btnPause">暂停</button>
-      <button class="hbtn" id="btnNew">重开</button>
+      <button class="hbtn" id="btnRulesTop" type="button">玩法</button>
+      <button class="hbtn" id="btnPause" type="button">暂停</button>
+      <button class="hbtn" id="btnNew" type="button">重开</button>
     </div>
   </header>
 
@@ -252,6 +270,12 @@
     <div class="stat"><b id="hTime">00:00</b><span>时间</span></div>
     <div class="stat"><b id="hMoves">0</b><span>步数</span></div>
     <div class="stat"><b id="hProg">0/52</b><span>完成</span></div>
+    <div class="stat"><b id="hScore">—</b><span>得分</span></div>
+  </div>
+  <div class="meta">
+    <span><b id="hDiff">普通</b> · <span id="hDraw">抽3张</span></span>
+    <span id="hRedeal">重发不限</span>
+    <span id="hBest">最高分 暂无</span>
   </div>
 
   <div class="board" id="board">
@@ -276,25 +300,50 @@
   </div>
 
   <div class="actions">
-    <button class="act" id="btnDraw">摸牌</button>
-    <button class="act" id="btnAuto">自动收牌</button>
-    <button class="act" id="btnUndo" disabled>撤销</button>
-    <button class="act" id="btnHint">提示</button>
+    <button class="act" id="btnDraw" type="button">摸牌</button>
+    <button class="act" id="btnAuto" type="button">自动收牌</button>
+    <button class="act" id="btnUndo" type="button" disabled>撤销</button>
+    <button class="act" id="btnHint" type="button">提示</button>
   </div>
-  <div class="tip">点牌选中，再点目标牌堆移动 · 双击自动上基础堆 · 空格摸牌 · ←→ 切堆 ↑↓ 选牌 Enter 拿起/放下 · U 撤销 · H 提示</div>
+  <div class="tip">点牌选中，再点目标牌堆移动 · 双击自动上收牌区 · D 摸牌 · U 撤销 · H 提示 · P 暂停 · ←→ 切堆 ↑↓ 选牌 Enter/空格 拿起/放下</div>
 </div>
 
 <div class="ov on" id="ovStart">
   <div class="modal">
     <h1>纸牌接龙</h1>
-    <p>经典克朗代克玩法，把 52 张牌按花色从 A 到 K 收进右上角。</p>
-    <div class="rules">
-      <b>· 牌桌</b>：红黑交替、点数递减叠放；空列只能放 K。<br>
-      <b>· 基础堆</b>：同花色从 A 起递增，收满 13 张即完成。<br>
-      <b>· 牌库</b>：每次翻 1 张，用完可循环重翻，不限次数。<br>
-      <b>· 目标</b>：四堆基础牌全部收满 K 即通关。
+    <p>经典克朗代克（Klondike）：把 52 张牌按花色从 A 到 K 收进右上角。</p>
+    <div class="diffpick" id="diffPick">
+      <button class="diffbtn" type="button" data-diff="easy">简单</button>
+      <button class="diffbtn on" type="button" data-diff="normal">普通</button>
+      <button class="diffbtn" type="button" data-diff="hard">困难</button>
     </div>
-    <button class="big" id="btnStart">开始发牌</button>
+    <p class="diffdesc" id="diffDesc"></p>
+    <div class="rules">
+      <b>· 牌桌</b>：7 列，第 1 列 1 张…第 7 列 7 张，每列仅最上面一张翻开；牌库 24 张。<br>
+      <b>· 叠放</b>：列内降序 + 红黑交替；空列只能放 K（可整段移动）。<br>
+      <b>· 收牌区</b>：同花色 A→K 升序，收满 52 张通关。<br>
+      <b>· 牌库</b>：抽 1 / 抽 3；抽空后弃牌堆按原顺序翻回牌库重发。
+    </div>
+    <p class="bestline" id="startBest"></p>
+    <button class="big" id="btnStart" type="button">开始发牌</button>
+    <button class="big ghostbtn" id="btnBackGame" type="button" style="display:none">返回当前牌局</button>
+    <button class="big ghostbtn" id="btnRules" type="button">玩法说明与计分</button>
+  </div>
+</div>
+
+<div class="ov" id="ovRules">
+  <div class="modal">
+    <h2>玩法说明</h2>
+    <div class="rules">
+      <b>· 发牌</b>：52 张洗匀，7 列依次 1~7 张（共 28 张，每列只有最上面一张翻开），牌库 24 张背朝上。<br>
+      <b>· 列内移动</b>：点数递减、红黑交替即可叠放；空列只能放 K，K 连同下面的整段序列可一起移动。<br>
+      <b>· 收牌区</b>：只能从 A 开始，同花色 A→K 升序；52 张全部收完即通关。<br>
+      <b>· 牌库</b>：可选抽 1 张或抽 3 张；牌库抽空后，弃牌堆按原顺序翻回牌库（重发）。简单/普通不限重发次数，困难最多 2 次。<br>
+      <b>· 计分</b>（普通/困难）：弃牌堆→列 +5；任意牌→收牌区 +10；翻开列底牌 +5；收牌区→列 −15；重发一次 −20。困难档在基础分上 ×1.5（四舍五入）。<br>
+      <b>· 简单档</b>：不计分，只记步数/时间，最高记录为「最少步数」。普通/困难最高记录为「最高分」。<br>
+      <b>· 撤销</b>：简单/普通不限；困难最多 10 步。自动收牌只收「安全」的牌：A、2，或两种异色收牌区都已推进到该牌点数减一。
+    </div>
+    <button class="big" id="btnRulesClose" type="button">知道了</button>
   </div>
 </div>
 
@@ -302,30 +351,32 @@
   <div class="modal">
     <h2>已暂停</h2>
     <p>计时已停止，牌局原样保留。</p>
-    <button class="big" id="btnResume">继续游戏</button>
-    <button class="big ghostbtn" id="btnRestart2">重新发牌</button>
+    <button class="big" id="btnResume" type="button">继续游戏</button>
+    <button class="big ghostbtn" id="btnRestart2" type="button">重新发牌</button>
+    <button class="big ghostbtn" id="btnChangeDiff" type="button">换个难度</button>
   </div>
 </div>
 
 <div class="ov" id="ovStuck">
   <div class="modal">
     <h2>无路可走</h2>
-    <p id="stuckTxt">牌库已空，也没有可移动的牌了。</p>
-    <button class="big" id="btnUndo2">撤销一步</button>
-    <button class="big ghostbtn" id="btnRestart3">重新发牌</button>
+    <p id="stuckTxt">牌库和弃牌堆都已清空，也没有可移动的牌了。可以撤销一步，或重新发牌。</p>
+    <button class="big" id="btnUndo2" type="button">撤销一步</button>
+    <button class="big ghostbtn" id="btnRestart3" type="button">重新发牌</button>
   </div>
 </div>
 
 <div class="ov" id="ovEnd">
   <div class="modal">
     <h2>通关！</h2>
-    <p>四堆基础牌全部收满，漂亮的一局。</p>
+    <p id="eDiff">普通 · 抽3张</p>
     <div class="rows">
       <div><b id="eTime">00:00</b><span>用时</span></div>
       <div><b id="eMoves">0</b><span>步数</span></div>
       <div><b id="eScore">0</b><span>得分</span></div>
     </div>
-    <button class="big" id="btnAgain">再来一局</button>
+    <p class="bestline" id="eBest"></p>
+    <button class="big" id="btnAgain" type="button">再来一局</button>
 <!-- gl-back-btn:v1 -->
 <div class="gl-back-wrap" style="display:block;width:100%;margin-top:10px;text-align:center"><button type="button" class="big" onclick="glBackToLobby()" style="background:rgba(148,163,184,.22);color:inherit;border:1px solid rgba(148,163,184,.45)">← 返回游戏大厅</button></div>
 <!-- /gl-back-btn:v1 -->
@@ -338,303 +389,352 @@
 (function(){
 'use strict';
 var $ = function(s){ return document.querySelector(s); };
+var $$ = function(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); };
 var SUITS = ['♠','♥','♦','♣'];
 var RANKS = ['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
 var RED = {1:1, 2:1};
 
+var DIFFS = {
+  easy:   { key:'easy',   label:'简单', draw:1, redealLimit:-1, undoLimit:-1, mult:0,   scoring:false,
+            desc:'抽 1 张 · 无限重发 · 无限撤销 · 不计分（记录最少步数）' },
+  normal: { key:'normal', label:'普通', draw:3, redealLimit:-1, undoLimit:-1, mult:1,   scoring:true,
+            desc:'抽 3 张 · 无限重发 · 无限撤销 · 经典计分' },
+  hard:   { key:'hard',   label:'困难', draw:3, redealLimit:2,  undoLimit:10, mult:1.5, scoring:true,
+            desc:'抽 3 张 · 最多重发 2 次 · 最多撤销 10 步 · 得分 ×1.5' }
+};
+
 var CARDS = [];
 var S = {
-  stock: [], waste: [], foundations: [[],[],[],[]], tableau: [[],[],[],[],[],[],[]],
-  sel: null, hint: null, focus: -1, focusIdx: 0,
-  moves: 0, sec: 0, started: false, paused: false, over: false,
-  history: []
+  diff:'normal', draw:3, redealLimit:-1, redealsUsed:0, undoLimit:-1, undosLeft:-1,
+  stock:[], waste:[], foundations:[[],[],[],[]], tableau:[[],[],[],[],[],[],[]],
+  tu:[0,0,0,0,0,0,0],
+  moves:0, sec:0, baseScore:0, score:0,
+  started:false, paused:false, over:false, won:false,
+  history:[], sel:null, hint:null, focus:1, focusIdx:0,
+  pickDiff:'normal'
 };
-var timer = null;
+var timer = null, stuckTimer = null, rulesBack = 'ovStart', suppressClickUntil = 0, drag = null;
+var OVS = ['ovStart','ovRules','ovPause','ovStuck','ovEnd'];
 
 function fmt(sec){
-  var m=(sec/60)|0, s=sec%60;
+  var m = (sec/60)|0, s = sec%60;
   return (m<10?'0':'')+m+':'+(s<10?'0':'')+s;
 }
 function toast(msg){
-  var t=$('#toast'); t.textContent=msg; t.classList.add('on');
-  clearTimeout(toast._t); toast._t=setTimeout(function(){ t.classList.remove('on'); },1600);
+  var t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function(){ t.classList.remove('on'); }, 1600);
 }
-function rank(id){ return CARDS[id].rank; }
-function suit(id){ return CARDS[id].suit; }
+function suit(id){ return (id/13)|0; }
+function rank(id){ return id%13 + 1; }
 function isRed(id){ return !!RED[suit(id)]; }
-function faceUp(id){ return CARDS[id].faceUp; }
 
-function newDeck(){
+/* ---------- 牌堆 ---------- */
+function buildDeck(){
   CARDS = [];
-  var deck = [];
-  for(var s=0;s<4;s++) for(var r=1;r<=13;r++){
-    var id = s*13 + (r-1);
-    CARDS[id] = { id:id, suit:s, rank:r, faceUp:false };
-    deck.push(id);
-  }
-  for(var i=deck.length-1;i>0;i--){
-    var j=(Math.random()*(i+1))|0;
-    var t=deck[i]; deck[i]=deck[j]; deck[j]=t;
-  }
-  S.stock=[]; S.waste=[]; S.foundations=[[],[],[],[]]; S.tableau=[[],[],[],[],[],[],[]];
-  S.sel=null; S.hint=null; S.moves=0; S.sec=0; S.over=false; S.paused=false; S.history=[];
-  S.focus=-1; S.focusIdx=0;
-  for(var p=0;p<7;p++){
-    for(var k=0;k<=p;k++){
-      var cid = deck.pop();
-      S.tableau[p].push(cid);
-      CARDS[cid].faceUp = (k===p);
+  var deck = [], s, r;
+  for(s=0;s<4;s++){
+    for(r=1;r<=13;r++){
+      var id = s*13 + (r-1);
+      CARDS[id] = { id:id, suit:s, rank:r };
+      deck.push(id);
     }
   }
-  while(deck.length){
-    var sid = deck.pop();
-    CARDS[sid].faceUp = false;
-    S.stock.push(sid);
+  for(var i=deck.length-1;i>0;i--){
+    var j = (Math.random()*(i+1))|0;
+    var t = deck[i]; deck[i] = deck[j]; deck[j] = t;
   }
+  return deck;
+}
+function deal(){
+  var deck = buildDeck();
+  var p, k;
+  S.stock = []; S.waste = [];
+  S.foundations = [[],[],[],[]];
+  S.tableau = [[],[],[],[],[],[],[]];
+  S.tu = [0,0,0,0,0,0,0];
+  for(p=0;p<7;p++){
+    for(k=0;k<=p;k++) S.tableau[p].push(deck.pop());
+    S.tu[p] = 1;
+  }
+  while(deck.length) S.stock.push(deck.pop());
+}
+function resetState(diffKey){
+  var D = DIFFS[diffKey] || DIFFS.normal;
+  S.diff = D.key; S.draw = D.draw;
+  S.redealLimit = D.redealLimit;
+  S.undoLimit = D.undoLimit;
+  S.redealsUsed = 0; S.undosLeft = D.undoLimit;
+  S.moves = 0; S.sec = 0; S.baseScore = 0; S.score = 0;
+  S.started = false; S.paused = false; S.over = false; S.won = false;
+  S.history = []; S.sel = null; S.hint = null;
+  S.focus = 1; S.focusIdx = 0;
+  deal();
+}
+
+function faceUpAt(name, idx){
+  if(name === 'stock') return false;
+  if(name === 'waste' || name.charAt(0) === 'f') return true;
+  var i = +name.charAt(1);
+  var p = S.tableau[i];
+  return !!p && idx >= p.length - S.tu[i];
+}
+function pileByName(name){
+  if(name === 'stock') return S.stock;
+  if(name === 'waste') return S.waste;
+  if(name.charAt(0) === 'f') return S.foundations[+name.charAt(1)];
+  if(name.charAt(0) === 't') return S.tableau[+name.charAt(1)];
+  return null;
 }
 
 /* ---------- 规则 ---------- */
 function canStackTableau(id, pile){
-  if(!pile.length) return rank(id)===13;
+  if(!pile.length) return rank(id) === 13;
   var top = pile[pile.length-1];
-  if(!faceUp(top)) return false;
-  return rank(id) === rank(top)-1 && isRed(id)!==isRed(top);
+  return rank(id) === rank(top)-1 && isRed(id) !== isRed(top);
 }
 function canStackFoundation(id, fi){
   var pile = S.foundations[fi];
-  if(!pile.length) return rank(id)===1;
+  if(!pile) return false;
+  if(!pile.length) return rank(id) === 1;
   var top = pile[pile.length-1];
-  return suit(id)===suit(top) && rank(id)===rank(top)+1;
+  return suit(id) === suit(top) && rank(id) === rank(top)+1;
 }
 function foundationFor(id){
   for(var i=0;i<4;i++) if(canStackFoundation(id,i)) return i;
   return -1;
 }
 
+/* ---------- 计分 ---------- */
+function calcScore(){
+  var D = DIFFS[S.diff];
+  if(!D || !D.scoring) return 0;
+  return Math.round(S.baseScore * D.mult);
+}
+function award(n){
+  var D = DIFFS[S.diff];
+  if(D && D.scoring){ S.baseScore += n; S.score = calcScore(); }
+}
+
+function histState(){
+  return {
+    st:S.stock.slice(), wa:S.waste.slice(),
+    fo:S.foundations.map(function(p){ return p.slice(); }),
+    tb:S.tableau.map(function(p){ return p.slice(); }),
+    tu:S.tu.slice(),
+    mv:S.moves, ru:S.redealsUsed, ul:S.undosLeft, bs:S.baseScore
+  };
+}
 function pushHistory(){
-  S.history.push({
-    stock: S.stock.slice(),
-    waste: S.waste.slice(),
-    foundations: S.foundations.map(function(p){ return p.slice(); }),
-    tableau: S.tableau.map(function(p){ return p.slice(); }),
-    faces: CARDS.map(function(c){ return c.faceUp; }),
-    moves: S.moves
-  });
-  if(S.history.length>80) S.history.shift();
-}
-function undo(){
-  if(!S.history.length || !S.started) return;
-  var h = S.history.pop();
-  S.stock=h.stock; S.waste=h.waste; S.foundations=h.foundations; S.tableau=h.tableau;
-  for(var i=0;i<CARDS.length;i++) CARDS[i].faceUp = h.faces[i];
-  S.moves = h.moves;
-  S.sel=null; S.hint=null; S.over=false; S.paused=false;
-  $('#btnPause').textContent='暂停';
-  hideOv();
-  render(); updateHUD();
-  toast('已撤销一步');
+  S.history.push(histState());
+  if(S.history.length > 80) S.history.shift();
 }
 
+/* ---------- 操作 ---------- */
 function drawStock(){
-  if(!S.started || S.paused || S.over) return;
-  if(!S.stock.length && !S.waste.length){ toast('牌库和弃牌堆都空了'); return; }
-  pushHistory();
+  if(!S.started || S.paused || S.over) return false;
   if(S.stock.length){
-    var id = S.stock.pop();
-    CARDS[id].faceUp = true;
-    S.waste.push(id);
-  } else {
-    for(var i=0;i<S.waste.length;i++) CARDS[S.waste[i]].faceUp = false;
-    S.stock = S.waste.slice().reverse();
-    S.waste = [];
-    toast('弃牌堆已重新翻回牌库');
+    pushHistory();
+    var n = Math.min(S.draw, S.stock.length), i;
+    for(i=0;i<n;i++) S.waste.push(S.stock.pop());
+    S.moves++;
+    S.sel = null; S.hint = null;
+    render(); updateHUD();
+    checkStuckLater();
+    return true;
   }
-  S.moves++;
-  S.sel=null; S.hint=null;
-  render(); updateHUD();
-  checkStuckLater();
+  if(S.waste.length){
+    if(S.redealLimit >= 0 && S.redealsUsed >= S.redealLimit){
+      toast('重发次数已用完（困难档最多 2 次）');
+      return false;
+    }
+    pushHistory();
+    var st = [], j;
+    for(j=S.waste.length-1;j>=0;j--) st.push(S.waste[j]);
+    S.stock = st; S.waste = [];
+    S.redealsUsed++;
+    award(-20);
+    S.moves++;
+    S.sel = null; S.hint = null;
+    render(); updateHUD();
+    toast('弃牌堆已翻回牌库（第 ' + S.redealsUsed + ' 次重发）');
+    checkStuckLater();
+    return true;
+  }
+  toast('牌库和弃牌堆都空了');
+  return false;
 }
 
-function moveSelection(toName){
-  if(!S.sel) return false;
-  var from = S.sel.pile;
-  if(from===toName) return false;
-  var pile = getPile(from);
-  var cards = S.sel.cards;
-  if(!pile.length || !cards.length) return false;
-  var first = cards[0];
-  if(toName.charAt(0)==='f'){
-    if(cards.length!==1) { failMove(toName); return false; }
-    var fi = +toName.charAt(1);
-    if(!canStackFoundation(first, fi)){ failMove(toName); return false; }
-    pushHistory();
-    if(from==='waste') S.waste.pop();
-    else S.tableau[+from.charAt(1)].splice(-1,1);
-    S.foundations[fi].push(first);
-  } else if(toName.charAt(0)==='t'){
-    var ti = +toName.charAt(1);
-    if(!canStackTableau(first, S.tableau[ti])){ failMove(toName); return false; }
-    pushHistory();
-    var moving;
-    if(from==='waste'){ moving=[S.waste.pop()]; }
-    else {
-      var fp = S.tableau[+from.charAt(1)];
-      moving = fp.splice(fp.length-cards.length, cards.length);
-      if(fp.length && !faceUp(fp[fp.length-1])) CARDS[fp[fp.length-1]].faceUp = true;
-    }
-    S.tableau[ti] = S.tableau[ti].concat(moving);
-  } else {
-    return false;
-  }
-  S.moves++;
-  S.sel=null; S.hint=null;
-  render(); updateHUD();
-  if(checkWin()) return true;
-  checkStuckLater();
-  return true;
-}
 function failMove(toName){
   var el = document.querySelector('.pile[data-pile="'+toName+'"]');
   if(el){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
   toast('这里的牌接不上');
 }
-function getPile(name){
-  if(name==='stock') return S.stock;
-  if(name==='waste') return S.waste;
-  if(name.charAt(0)==='f') return S.foundations[+name.charAt(1)];
-  if(name.charAt(0)==='t') return S.tableau[+name.charAt(1)];
-  return null;
-}
 
-/* ---------- 交互 ---------- */
-function onCardClick(pileName, cardId){
-  if(!S.started || S.paused || S.over) return;
-  if(S.hint){ S.hint=null; }
-  var pile = getPile(pileName);
-  if(!pile) return;
-  if(pileName==='stock'){ drawStock(); return; }
-
-  if(S.sel){
-    if(S.sel.pile===pileName){
-      var idx = pile.indexOf(cardId);
-      if(pileName==='waste'){ S.sel=null; render(); return; }
-      if(pileName.charAt(0)==='t' && idx>=0 && idx===S.sel.index){
-        S.sel=null; render(); return;
-      }
-      if(pileName.charAt(0)==='t' && idx>=0 && faceUp(cardId)){
-        S.sel={pile:pileName,index:idx,cards:pile.slice(idx)};
-        render(); return;
-      }
-      S.sel=null; render(); return;
+function doMove(from, idx, to){
+  if(!S.started || S.paused || S.over) return false;
+  if(!from || from === 'stock' || !to || from === to) return false;
+  var src = pileByName(from);
+  if(!src || !src.length) return false;
+  if(from === 'waste' || from.charAt(0) === 'f') idx = src.length-1;
+  if(typeof idx !== 'number' || idx % 1 !== 0 || idx < 0 || idx >= src.length) return false;
+  if(from.charAt(0) === 't' && !faceUpAt(from, idx)) return false;
+  var cards = src.slice(idx);
+  if(from.charAt(0) === 'f' && cards.length !== 1) return false;
+  if(to.charAt(0) === 'f'){
+    var fi = +to.charAt(1);
+    if(cards.length !== 1 || !(fi >= 0 && fi < 4) || !canStackFoundation(cards[0], fi)){
+      failMove(to); return false;
     }
-    if(moveSelection(pileName)) return;
-    S.sel=null; render(); return;
+  } else if(to.charAt(0) === 't'){
+    var ti = +to.charAt(1);
+    if(!(ti >= 0 && ti < 7) || !canStackTableau(cards[0], S.tableau[ti])){
+      failMove(to); return false;
+    }
+  } else {
+    return false;
   }
 
-  if(pileName==='waste'){
-    if(!pile.length) return;
-    var top = pile[pile.length-1];
-    S.sel={pile:'waste',index:pile.length-1,cards:[top]};
-    render(); return;
+  pushHistory();
+  src.splice(idx, cards.length);
+
+  if(from.charAt(0) === 't'){
+    var fpi = +from.charAt(1);
+    S.tu[fpi] = Math.max(0, S.tu[fpi] - cards.length);
+    if(src.length && S.tu[fpi] === 0){
+      S.tu[fpi] = 1;
+      award(5);
+    }
   }
-  if(pileName.charAt(0)==='t'){
-    var i = pile.indexOf(cardId);
-    if(i<0) return;
-    if(!faceUp(cardId)) return;
-    S.sel={pile:pileName,index:i,cards:pile.slice(i)};
-    S.focusIdx = i;
-    render();
+
+  if(to.charAt(0) === 'f'){
+    S.foundations[+to.charAt(1)].push(cards[0]);
+    award(10);
+  } else {
+    var ti2 = +to.charAt(1);
+    S.tableau[ti2] = S.tableau[ti2].concat(cards);
+    S.tu[ti2] += cards.length;
+    if(from === 'waste') award(5);
+    else if(from.charAt(0) === 'f') award(-15);
   }
+
+  S.moves++;
+  S.sel = null; S.hint = null;
+  S.score = calcScore();
+  render(); updateHUD();
+  if(checkWin()) return true;
+  checkStuckLater();
+  return true;
 }
 
-function onPileClick(pileName){
-  if(!S.started || S.paused || S.over) return;
-  if(S.hint){ S.hint=null; }
-  if(pileName==='stock'){ drawStock(); return; }
-  if(S.sel && S.sel.pile!==pileName){
-    if(!moveSelection(pileName)){ S.sel=null; render(); }
-    return;
-  }
-  if(pileName.charAt(0)==='f' && S.sel && S.sel.cards.length===1){
-    moveSelection(pileName);
-  }
+function undo(){
+  if(!S.started || S.over) return false;
+  if(!S.history.length){ toast('没有可撤销的步骤'); return false; }
+  if(S.undosLeft === 0){ toast('撤销次数已用完'); return false; }
+  var h = S.history.pop();
+  S.stock = h.st.slice(); S.waste = h.wa.slice();
+  S.foundations = h.fo.map(function(p){ return p.slice(); });
+  S.tableau = h.tb.map(function(p){ return p.slice(); });
+  S.tu = h.tu.slice();
+  S.moves = h.mv;
+  S.redealsUsed = h.ru;
+  S.baseScore = h.bs;
+  S.undosLeft = h.ul;
+  if(S.undosLeft > 0) S.undosLeft--;
+  S.score = calcScore();
+  S.sel = null; S.hint = null;
+  S.paused = false; S.over = false; S.won = false;
+  $('#btnPause').textContent = '暂停';
+  hideOv(); render(); updateHUD();
+  toast('已撤销一步');
+  return true;
 }
 
-function autoToFoundation(pileName, cardId){
-  if(!S.started || S.paused || S.over) return;
-  var pile = getPile(pileName);
-  if(!pile || !pile.length) return;
-  if(pile[pile.length-1]!==cardId) return;
-  var fi = foundationFor(cardId);
-  if(fi<0){ toast('这张牌暂时上不了基础堆'); return; }
-  S.sel = pileName==='waste'
-    ? {pile:'waste',index:pile.length-1,cards:[cardId]}
-    : {pile:pileName,index:pile.length-1,cards:[cardId]};
-  moveSelection('f'+fi);
+/* ---------- 安全自动收牌 ---------- */
+function foundationTopOfSuit(s){
+  for(var i=0;i<4;i++){
+    var p = S.foundations[i];
+    if(p.length && suit(p[p.length-1]) === s) return rank(p[p.length-1]);
+  }
+  return 0;
 }
-
+function maxTopOfSuits(a, b){ return Math.max(foundationTopOfSuit(a), foundationTopOfSuit(b)); }
+function safeToFoundation(id){
+  var r = rank(id);
+  if(r <= 2) return true;
+  var opp = isRed(id) ? maxTopOfSuits(0,3) : maxTopOfSuits(1,2);
+  return opp >= r-1;
+}
 function autoCollect(){
-  if(!S.started || S.paused || S.over) return;
-  var moved = 0, guard = 0;
-  var snapshotTaken = false;
-  while(guard++ < 80){
-    var did = false;
+  if(!S.started || S.paused || S.over) return false;
+  var moved = 0, guard = 0, hist = false, did, t, id, f;
+  while(guard++ < 120){
+    did = false;
     if(S.waste.length){
-      var wid = S.waste[S.waste.length-1];
-      var wf = foundationFor(wid);
-      if(wf>=0){
-        if(!snapshotTaken){ pushHistory(); snapshotTaken=true; }
-        S.waste.pop(); S.foundations[wf].push(wid); did=true; moved++;
+      id = S.waste[S.waste.length-1];
+      f = foundationFor(id);
+      if(f >= 0 && safeToFoundation(id)){
+        if(!hist){ pushHistory(); hist = true; }
+        S.waste.pop();
+        S.foundations[f].push(id);
+        award(10); moved++; did = true;
       }
     }
     if(!did){
-      for(var t=0;t<7;t++){
-        var pile=S.tableau[t];
-        if(!pile.length) continue;
-        var id=pile[pile.length-1];
-        var f=foundationFor(id);
-        if(f>=0){
-          if(!snapshotTaken){ pushHistory(); snapshotTaken=true; }
-          pile.pop(); S.foundations[f].push(id);
-          if(pile.length && !faceUp(pile[pile.length-1])) CARDS[pile[pile.length-1]].faceUp=true;
-          did=true; moved++;
+      for(t=0;t<7;t++){
+        var p = S.tableau[t];
+        if(!p.length) continue;
+        id = p[p.length-1];
+        f = foundationFor(id);
+        if(f >= 0 && safeToFoundation(id)){
+          if(!hist){ pushHistory(); hist = true; }
+          p.pop();
+          S.foundations[f].push(id);
+          S.tu[t] = Math.max(0, S.tu[t]-1);
+          if(p.length && S.tu[t] === 0){ S.tu[t] = 1; award(5); }
+          award(10); moved++; did = true;
           break;
         }
       }
     }
     if(!did) break;
   }
-  if(!moved){ toast('暂时没有能自动收的牌'); return; }
+  if(!moved){ toast('暂时没有可安全自动收的牌'); return false; }
   S.moves++;
-  S.sel=null; S.hint=null;
+  S.sel = null; S.hint = null;
+  S.score = calcScore();
   render(); updateHUD();
-  toast('自动收起 '+moved+' 张牌');
-  if(checkWin()) return;
+  toast('自动收起 ' + moved + ' 张牌');
+  if(checkWin()) return true;
   checkStuckLater();
+  return true;
 }
 
 /* ---------- 提示 ---------- */
 function findHint(){
+  if(!S.started || S.over) return null;
+  var t, i, q, f;
   if(S.waste.length){
-    var wid=S.waste[S.waste.length-1];
-    var f=foundationFor(wid);
-    if(f>=0) return {from:'waste', fromIdx:S.waste.length-1, to:'f'+f, cards:[wid]};
-    for(var t=0;t<7;t++){
-      if(canStackTableau(wid,S.tableau[t])) return {from:'waste', fromIdx:S.waste.length-1, to:'t'+t, cards:[wid]};
+    var w = S.waste[S.waste.length-1];
+    f = foundationFor(w);
+    if(f >= 0) return { from:'waste', idx:S.waste.length-1, to:'f'+f, cards:[w] };
+    for(t=0;t<7;t++){
+      if(canStackTableau(w, S.tableau[t])) return { from:'waste', idx:S.waste.length-1, to:'t'+t, cards:[w] };
     }
   }
-  for(var ti=0;ti<7;ti++){
-    var pile=S.tableau[ti];
-    if(!pile.length) continue;
-    var top=pile[pile.length-1];
-    var ff=foundationFor(top);
-    if(ff>=0) return {from:'t'+ti, fromIdx:pile.length-1, to:'f'+ff, cards:[top]};
-    for(var i=pile.length-1;i>=0;i--){
-      var id=pile[i];
-      if(!faceUp(id)) break;
-      for(var tj=0;tj<7;tj++){
-        if(tj===ti) continue;
-        if(canStackTableau(id,S.tableau[tj])) return {from:'t'+ti, fromIdx:i, to:'t'+tj, cards:pile.slice(i)};
+  for(t=0;t<7;t++){
+    var p = S.tableau[t];
+    if(!p.length) continue;
+    var upStart = p.length - S.tu[t];
+    if(upStart >= p.length) continue;
+    var top = p[p.length-1];
+    f = foundationFor(top);
+    if(f >= 0) return { from:'t'+t, idx:p.length-1, to:'f'+f, cards:[top] };
+    for(i=upStart;i<p.length;i++){
+      for(q=0;q<7;q++){
+        if(q === t) continue;
+        if(canStackTableau(p[i], S.tableau[q])) return { from:'t'+t, idx:i, to:'t'+q, cards:p.slice(i) };
       }
     }
   }
@@ -647,434 +747,726 @@ function showHint(){
   S.hint = h;
   render();
   setTimeout(function(){
-    if(S.hint===h){ S.hint=null; render(); }
-  }, 1600);
+    if(S.hint === h){ S.hint = null; render(); }
+  }, 1800);
 }
 
-/* ---------- 结束判断 ---------- */
+/* ---------- 胜负 ---------- */
+function bestKey(d){ return 'gl_solitaire_best_' + d; }
+function readBest(d){
+  try{
+    var v = localStorage.getItem(bestKey(d));
+    if((v === null || v === '') && d === 'normal') v = localStorage.getItem('gl_solitaire_best');
+    if(v === null || v === '') return null;
+    var n = parseInt(v, 10);
+    return isNaN(n) ? null : n;
+  }catch(e){ return null; }
+}
+function writeBest(d, n){
+  try{ localStorage.setItem(bestKey(d), String(n)); }catch(e){}
+}
+function bestText(d, full){
+  var b = readBest(d);
+  var D = DIFFS[d];
+  if(D && D.scoring) return full ? '最高分：' + (b === null ? '暂无' : b) : '最高分 ' + (b === null ? '暂无' : b);
+  return full ? '最少步数：' + (b === null ? '暂无' : b) : '最少步数 ' + (b === null ? '暂无' : b);
+}
+
 function checkWin(){
-  for(var i=0;i<4;i++) if(S.foundations[i].length!==13) return false;
-  S.over=true; S.started=false;
-  S.sel=null; S.hint=null;
-  var score = Math.max(500, 5000 - S.moves*12 - S.sec*4);
+  for(var i=0;i<4;i++) if(S.foundations[i].length !== 13) return false;
+  S.over = true; S.won = true; S.paused = false;
+  S.sel = null; S.hint = null;
+  var D = DIFFS[S.diff];
+  var best = readBest(S.diff), newBest = false;
+  if(D.scoring){
+    if(best === null || S.score > best){ writeBest(S.diff, S.score); best = S.score; newBest = true; }
+  } else {
+    if(best === null || S.moves < best){ writeBest(S.diff, S.moves); best = S.moves; newBest = true; }
+  }
   $('#eTime').textContent = fmt(S.sec);
   $('#eMoves').textContent = S.moves;
-  $('#eScore').textContent = score;
+  $('#eScore').textContent = D.scoring ? S.score : '—';
+  $('#eDiff').textContent = D.label + ' · 抽' + S.draw + '张';
+  $('#eBest').textContent = newBest
+    ? '新纪录！' + (D.scoring ? '最高分 ' + best : '最少步数 ' + best)
+    : (D.scoring ? '最高分 ' + best : '最少步数 ' + best);
+  $('#btnPause').textContent = '暂停';
   showOv('ovEnd');
   updateHUD();
+  if(window.glProgress) glProgress.clear();
   return true;
 }
+
+function canRedeal(){
+  return !!S.waste.length && (S.redealLimit < 0 || S.redealsUsed < S.redealLimit);
+}
 function anyMove(){
+  var t, i, q;
   if(S.stock.length) return true;
+  if(canRedeal()) return true;
   if(S.waste.length){
-    var wid=S.waste[S.waste.length-1];
-    if(foundationFor(wid)>=0) return true;
-    for(var t=0;t<7;t++) if(canStackTableau(wid,S.tableau[t])) return true;
+    var w = S.waste[S.waste.length-1];
+    if(foundationFor(w) >= 0) return true;
+    for(t=0;t<7;t++) if(canStackTableau(w, S.tableau[t])) return true;
   }
-  for(var ti=0;ti<7;ti++){
-    var pile=S.tableau[ti];
-    for(var i=pile.length-1;i>=0;i--){
-      var id=pile[i];
-      if(!faceUp(id)) break;
-      if(i===pile.length-1 && foundationFor(id)>=0) return true;
-      for(var tj=0;tj<7;tj++){
-        if(tj===ti) continue;
-        if(canStackTableau(id,S.tableau[tj])) return true;
+  for(t=0;t<7;t++){
+    var p = S.tableau[t];
+    if(!p.length) continue;
+    var upStart = p.length - S.tu[t];
+    if(upStart >= p.length) continue;
+    var top = p[p.length-1];
+    if(foundationFor(top) >= 0) return true;
+    for(i=upStart;i<p.length;i++){
+      for(q=0;q<7;q++){
+        if(q !== t && canStackTableau(p[i], S.tableau[q])) return true;
       }
     }
   }
   return false;
 }
-var stuckTimer=null;
 function checkStuckLater(){
   clearTimeout(stuckTimer);
-  if(S.over || !S.started) return;
-  stuckTimer=setTimeout(function(){
-    if(S.over || !S.started) return;
-    if(!anyMove()){
-      S.paused=true;
-      $('#stuckTxt').textContent = '牌库已空，也没有可移动的牌了。可以撤销一步，或重新发牌。';
-      showOv('ovStuck');
-    }
+  if(!S.started || S.over || S.paused) return;
+  stuckTimer = setTimeout(function(){
+    if(!S.started || S.over || S.paused) return;
+    if(anyMove()) return;
+    S.paused = true;
+    $('#stuckTxt').textContent = '牌库和弃牌堆都已清空，也没有可移动的牌了。可以撤销一步，或重新发牌。';
+    $('#btnUndo2').disabled = !S.history.length || S.undosLeft === 0;
+    showOv('ovStuck');
   }, 450);
 }
 
 /* ---------- 渲染 ---------- */
 function cardEl(id, up){
-  var c=CARDS[id];
-  var d=document.createElement('div');
-  d.className='card'+(up?'':' back')+(isRed(id)?' red':'');
-  d.dataset.id=id;
+  var c = CARDS[id];
+  var d = document.createElement('div');
+  d.className = 'card' + (up ? '' : ' back') + (isRed(id) ? ' red' : '');
+  d.dataset.id = id;
   if(up){
-    var r=RANKS[c.rank], su=SUITS[c.suit];
-    d.innerHTML = '<span class="corner tl">'+r+'<i>'+su+'</i></span>'+
-      '<span class="corner br">'+r+'<i>'+su+'</i></span>'+
-      '<span class="pip">'+su+'</span>';
+    var r = RANKS[c.rank], su = SUITS[c.suit];
+    d.innerHTML = '<span class="corner tl">' + r + '<i>' + su + '</i></span>' +
+      '<span class="corner br">' + r + '<i>' + su + '</i></span>' +
+      '<span class="pip">' + su + '</span>';
   }
   return d;
 }
 function isSelected(id){
   if(!S.sel) return false;
-  return S.sel.cards.indexOf(id)>=0;
+  return S.sel.cards.indexOf(id) >= 0;
 }
 function render(){
-  var i;
+  var i, k;
+  var cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw')) || 76;
+  var ch = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ch')) || 110;
+
   // 牌库
-  var st=$('#p-stock');
-  st.innerHTML=''; st.className='pile'+(S.stock.length?' has-cards':'');
+  var st = $('#p-stock');
+  st.innerHTML = '';
+  st.className = 'pile' + (S.stock.length ? ' has-cards' : '');
   if(S.stock.length){
-    var show=Math.min(3,S.stock.length);
+    var show = Math.min(3, S.stock.length);
     for(i=0;i<show;i++){
-      var b=cardEl(S.stock[S.stock.length-1-i], false);
-      b.style.top=(i*1.5)+'px'; b.style.left=(i*1.5)+'px';
-      b.style.zIndex=10+i;
-      b.dataset.stack='1';
+      var b = cardEl(S.stock[S.stock.length-1-i], false);
+      b.style.top = (i*1.5) + 'px'; b.style.left = (i*1.5) + 'px';
+      b.style.zIndex = 10+i;
       st.appendChild(b);
     }
-    var bd=document.createElement('span'); bd.className='badge'; bd.textContent=S.stock.length;
+    var bd = document.createElement('span');
+    bd.className = 'badge'; bd.textContent = S.stock.length;
     st.appendChild(bd);
   } else {
-    var g=document.createElement('span'); g.className='ghost'; g.textContent='↻';
+    var g = document.createElement('span');
+    g.className = 'ghost'; g.textContent = '↻';
     st.appendChild(g);
     if(!S.waste.length) st.classList.add('empty-stock');
   }
 
   // 弃牌堆
-  var wp=$('#p-waste');
-  wp.innerHTML=''; wp.className='pile'+(S.waste.length?' has-cards':'');
+  var wp = $('#p-waste');
+  wp.innerHTML = '';
+  wp.className = 'pile' + (S.waste.length ? ' has-cards' : '');
   if(S.waste.length){
-    var start=Math.max(0,S.waste.length-3);
+    var start = Math.max(0, S.waste.length-3);
     for(i=start;i<S.waste.length;i++){
-      var wc=cardEl(S.waste[i], true);
-      wc.style.left=((i-start)*Math.max(5,parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw'))*0.10))+'px';
-      wc.style.zIndex=20+i;
+      var wc = cardEl(S.waste[i], true);
+      wc.style.left = ((i-start)*Math.max(6, cw*0.12)) + 'px';
+      wc.style.zIndex = 20+i;
       if(isSelected(S.waste[i])) wc.classList.add('sel');
       wp.appendChild(wc);
     }
   }
 
-  // 基础堆
+  // 收牌区
   for(i=0;i<4;i++){
-    var fp=$('#p-f'+i);
-    fp.innerHTML='';
-    fp.className='pile'+(S.foundations[i].length?' has-cards':'');
-    var ghost=document.createElement('span'); ghost.className='ghost'; ghost.textContent='A';
+    var fp = $('#p-f'+i);
+    fp.innerHTML = '';
+    fp.className = 'pile' + (S.foundations[i].length ? ' has-cards' : '');
+    var ghost = document.createElement('span');
+    ghost.className = 'ghost'; ghost.textContent = 'A';
     fp.appendChild(ghost);
-    var pil=S.foundations[i];
-    for(var k=0;k<pil.length;k++){
-      var fc=cardEl(pil[k], true);
-      fc.style.zIndex=30+k;
+    var pil = S.foundations[i];
+    for(k=0;k<pil.length;k++){
+      var fc = cardEl(pil[k], true);
+      fc.style.zIndex = 30+k;
+      if(isSelected(pil[k])) fc.classList.add('sel');
       fp.appendChild(fc);
     }
-    if(S.hint && S.hint.to==='f'+i) fp.classList.add('hint-dst');
-    if(S.focus===9+i) fp.classList.add('focused');
+    if(S.hint && S.hint.to === 'f'+i) fp.classList.add('hint-dst');
+    if(S.focus === 9+i) fp.classList.add('focused');
   }
 
   // 牌桌
   var maxH = 0;
-  var cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw'));
-  var ch = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ch'));
   for(i=0;i<7;i++){
-    var tp=$('[data-pile="t'+i+'"]');
-    tp.innerHTML='';
-    tp.className='pile'+(S.tableau[i].length?' has-cards':'');
-    var pil2=S.tableau[i];
-    var y=0, offs=[];
-    for(var k2=0;k2<pil2.length;k2++){
+    var tp = $('[data-pile="t'+i+'"]');
+    tp.innerHTML = '';
+    tp.className = 'pile' + (S.tableau[i].length ? ' has-cards' : '');
+    var pil2 = S.tableau[i];
+    var upStart = pil2.length - S.tu[i];
+    var y = 0, offs = [];
+    for(k=0;k<pil2.length;k++){
       offs.push(y);
-      var isUp=faceUp(pil2[k2]);
-      y += isUp ? ch*0.245 : ch*0.105;
+      y += (k < upStart) ? ch*0.105 : ch*0.245;
     }
-    maxH = Math.max(maxH, y + ch);
-    for(var j=0;j<pil2.length;j++){
-      var ce=cardEl(pil2[j], faceUp(pil2[j]));
-      ce.style.top=offs[j]+'px';
-      ce.style.zIndex=40+j;
-      if(isSelected(pil2[j])) ce.classList.add('sel');
-      if(S.hint && S.hint.from==='t'+i && j>=S.hint.fromIdx) ce.classList.add('hint-src');
-      if(S.focus===2+i && S.focusIdx===j) ce.classList.add('focuscard');
+    if(pil2.length) maxH = Math.max(maxH, y + ch); else maxH = Math.max(maxH, ch);
+    for(k=0;k<pil2.length;k++){
+      var ce = cardEl(pil2[k], k >= upStart);
+      ce.style.top = offs[k] + 'px';
+      ce.style.zIndex = 40+k;
+      if(isSelected(pil2[k])) ce.classList.add('sel');
+      if(S.hint && S.hint.from === 't'+i && k >= S.hint.idx) ce.classList.add('hint-src');
+      if(S.focus === 2+i && S.focusIdx === k) ce.classList.add('focuscard');
       tp.appendChild(ce);
     }
-    var gh=document.createElement('span'); gh.className='ghost'; gh.textContent='K';
+    var gh = document.createElement('span');
+    gh.className = 'ghost'; gh.textContent = 'K';
     tp.appendChild(gh);
-    if(S.hint && S.hint.to==='t'+i) tp.classList.add('hint-dst');
-    if(S.focus===2+i) tp.classList.add('focused');
+    if(S.hint && S.hint.to === 't'+i) tp.classList.add('hint-dst');
+    if(S.focus === 2+i) tp.classList.add('focused');
   }
-  $('#tabRow').style.height = Math.max(ch*1.0, maxH) + 'px';
+  $('#tabRow').style.height = Math.max(ch, maxH) + 'px';
 
-  // 牌库/弃牌焦点
-  st.classList.toggle('focused', S.focus===0);
-  wp.classList.toggle('focused', S.focus===1);
-  $('#btnUndo').disabled = !S.history.length || !S.started;
+  st.classList.toggle('focused', S.focus === 0);
+  wp.classList.toggle('focused', S.focus === 1);
+  syncUndoBtn();
 }
 
+function syncUndoBtn(){
+  var b = $('#btnUndo');
+  if(!b) return;
+  b.disabled = !S.started || S.over || !S.history.length || S.undosLeft === 0;
+  b.textContent = '撤销' + (S.undoLimit < 0 ? '' : ' ' + S.undosLeft);
+}
 function updateHUD(){
   $('#hTime').textContent = fmt(S.sec);
   $('#hMoves').textContent = S.moves;
-  var done = S.foundations.reduce(function(a,p){ return a+p.length; },0);
+  var done = S.foundations.reduce(function(a,p){ return a+p.length; }, 0);
   $('#hProg').textContent = done + '/52';
-  $('#btnUndo').disabled = !S.history.length || !S.started;
+  $('#hScore').textContent = DIFFS[S.diff].scoring ? String(S.score) : '—';
+  $('#hDiff').textContent = DIFFS[S.diff].label;
+  $('#hDraw').textContent = '抽' + S.draw + '张';
+  $('#hRedeal').textContent = S.redealLimit < 0 ? '重发不限' : '重发剩 ' + (S.redealLimit - S.redealsUsed);
+  $('#hBest').textContent = bestText(S.diff, false);
+  syncUndoBtn();
 }
 
 /* ---------- 覆盖层 ---------- */
 function showOv(id){
-  ['ovStart','ovPause','ovStuck','ovEnd'].forEach(function(x){
-    document.getElementById(x).classList.toggle('on', x===id);
-  });
+  for(var i=0;i<OVS.length;i++) document.getElementById(OVS[i]).classList.toggle('on', OVS[i] === id);
 }
 function hideOv(){
-  ['ovStart','ovPause','ovStuck','ovEnd'].forEach(function(x){
-    document.getElementById(x).classList.remove('on');
-  });
+  for(var i=0;i<OVS.length;i++) document.getElementById(OVS[i]).classList.remove('on');
+}
+function updateStartUI(){
+  var D = DIFFS[S.pickDiff] || DIFFS.normal;
+  $$('.diffbtn').forEach(function(b){ b.classList.toggle('on', b.dataset.diff === D.key); });
+  $('#diffDesc').textContent = D.desc;
+  $('#startBest').textContent = bestText(D.key, true);
+  $('#btnBackGame').style.display = (S.started && !S.over) ? 'block' : 'none';
+}
+function openRules(){
+  rulesBack = 'ovStart';
+  if($('#ovEnd').classList.contains('on')) rulesBack = 'ovEnd';
+  else if($('#ovPause').classList.contains('on')) rulesBack = 'ovPause';
+  else if(S.started && !S.over && !S.paused){ setPaused(true); rulesBack = 'ovPause'; }
+  showOv('ovRules');
+}
+function closeRules(){ showOv(rulesBack || 'ovStart'); }
+
+function setPaused(p){
+  if(!S.started || S.over) return;
+  S.paused = !!p;
+  $('#btnPause').textContent = S.paused ? '继续' : '暂停';
+  if(S.paused) showOv('ovPause'); else hideOv();
 }
 
 /* ---------- 布局 ---------- */
 function layout(){
-  var vw=window.innerWidth, vh=window.innerHeight;
-  var usableW = Math.min(vw*0.96, 860);
-  var cwW = (usableW - 16 - 6*6) / 7;
-  var cwH = (vh - 260) / 6.4;
-  var cw = Math.max(38, Math.min(cwW, cwH, 84));
+  var vw = window.innerWidth, vh = window.innerHeight;
+  var gap = 6;
+  var usableW = Math.min(vw - 16, 860);
+  var cwW = (usableW - 18 - gap*6) / 7;
+  var cwH = (vh - 250) / 6.2;
+  var cw = Math.max(36, Math.min(cwW, cwH, 84));
   var ch = Math.round(cw*1.45);
   cw = Math.round(cw);
   document.documentElement.style.setProperty('--cw', cw+'px');
   document.documentElement.style.setProperty('--ch', ch+'px');
-  document.documentElement.style.setProperty('--gap', '6px');
-  var board=$('#board');
-  board.style.width = (cw*7 + 36 + 16) + 'px';
+  document.documentElement.style.setProperty('--gap', gap+'px');
+  $('#board').style.width = (cw*7 + gap*6 + 18) + 'px';
   render();
 }
 window.addEventListener('resize', function(){ layout(); });
-window.addEventListener('orientationchange', function(){ setTimeout(layout,150); });
+window.addEventListener('orientationchange', function(){ setTimeout(layout, 150); });
 
-/* ---------- 事件绑定 ---------- */
-$('#board').addEventListener('click', function(e){
+/* ---------- 交互 ---------- */
+function onCardClick(pileName, cardId){
   if(!S.started || S.paused || S.over) return;
-  var card = e.target.closest('.card');
-  var pile = e.target.closest('.pile');
+  if(S.hint) S.hint = null;
+  if(pileName === 'stock'){ drawStock(); return; }
+  var pile = pileByName(pileName);
   if(!pile) return;
-  var name = pile.dataset.pile;
-  if(card){
-    onCardClick(name, +card.dataset.id);
-  } else {
-    onPileClick(name);
+
+  if(S.sel){
+    if(S.sel.pile === pileName){
+      if(pileName.charAt(0) === 't'){
+        var ii = pile.indexOf(cardId);
+        if(ii === S.sel.index){ S.sel = null; render(); return; }
+        if(ii >= 0 && faceUpAt(pileName, ii)){
+          S.sel = { pile:pileName, index:ii, cards:pile.slice(ii) };
+          S.focusIdx = ii; render(); return;
+        }
+      }
+      S.sel = null; render(); return;
+    }
+    if(doMove(S.sel.pile, S.sel.index, pileName)) return;
+    S.sel = null; render(); return;
   }
+
+  if(pileName === 'waste'){
+    if(!pile.length) return;
+    S.sel = { pile:'waste', index:pile.length-1, cards:[pile[pile.length-1]] };
+    render(); return;
+  }
+  if(pileName.charAt(0) === 't'){
+    var i = pile.indexOf(cardId);
+    if(i < 0 || !faceUpAt(pileName, i)) return;
+    S.sel = { pile:pileName, index:i, cards:pile.slice(i) };
+    S.focusIdx = i;
+    render(); return;
+  }
+  if(pileName.charAt(0) === 'f'){
+    if(!pile.length) return;
+    S.sel = { pile:pileName, index:pile.length-1, cards:[pile[pile.length-1]] };
+    render();
+  }
+}
+function onPileClick(pileName){
+  if(!S.started || S.paused || S.over) return;
+  if(S.hint) S.hint = null;
+  if(pileName === 'stock'){ drawStock(); return; }
+  if(S.sel){
+    if(S.sel.pile === pileName){ S.sel = null; render(); return; }
+    if(doMove(S.sel.pile, S.sel.index, pileName)) return;
+    S.sel = null; render();
+  }
+}
+
+$('#board').addEventListener('click', function(e){
+  if(Date.now() < suppressClickUntil) return;
+  if(!S.started || S.paused || S.over) return;
+  var card = e.target.closest ? e.target.closest('.card') : null;
+  var pile = e.target.closest ? e.target.closest('.pile') : null;
+  if(!pile) return;
+  var name = pile.dataset ? pile.dataset.pile : pile.getAttribute('data-pile');
+  if(card) onCardClick(name, +card.dataset.id);
+  else onPileClick(name);
 });
 $('#board').addEventListener('dblclick', function(e){
-  var card = e.target.closest('.card');
-  var pile = e.target.closest('.pile');
+  if(Date.now() < suppressClickUntil) return;
+  if(!S.started || S.paused || S.over) return;
+  var card = e.target.closest ? e.target.closest('.card') : null;
+  var pile = e.target.closest ? e.target.closest('.pile') : null;
   if(!card || !pile) return;
-  var name = pile.dataset.pile;
-  if(name==='waste' || name.charAt(0)==='t'){
-    S.sel=null;
-    autoToFoundation(name, +card.dataset.id);
+  var name = pile.dataset ? pile.dataset.pile : pile.getAttribute('data-pile');
+  var id = +card.dataset.id;
+  var p = pileByName(name);
+  if(!p || !p.length) return;
+  if(name === 'waste'){
+    if(p[p.length-1] !== id) return;
+    S.sel = null; autoToFoundation(name, p.length-1);
+  } else if(name.charAt(0) === 't'){
+    var i = p.indexOf(id);
+    if(i !== p.length-1 || !faceUpAt(name, i)) return;
+    S.sel = null; autoToFoundation(name, i);
   }
 });
+function autoToFoundation(name, idx){
+  var p = pileByName(name);
+  if(!p || !p.length || idx < 0 || idx >= p.length) return;
+  var id = p[idx], f = foundationFor(id);
+  if(f < 0){ toast('这张牌暂时上不了收牌区'); return; }
+  doMove(name, idx, 'f'+f);
+}
 
-$('#btnDraw').addEventListener('click', function(){ drawStock(); });
+/* 触屏滑动：按住牌拖到目标牌堆 */
+$('#board').addEventListener('pointerdown', function(e){
+  if(e.pointerType === 'mouse') return;
+  if(!S.started || S.paused || S.over) return;
+  var card = e.target.closest ? e.target.closest('.card') : null;
+  var pile = e.target.closest ? e.target.closest('.pile') : null;
+  if(!card || !pile) return;
+  drag = { x:e.clientX, y:e.clientY, pile:pile.getAttribute('data-pile'), id:+card.dataset.id };
+});
+$('#board').addEventListener('pointerup', function(e){
+  if(!drag) return;
+  var d = drag; drag = null;
+  var dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if(Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+  var el = document.elementFromPoint(e.clientX, e.clientY);
+  var pile = el && el.closest ? el.closest('.pile') : null;
+  if(!pile) return;
+  var to = pile.getAttribute('data-pile');
+  if(!to || to === d.pile) return;
+  var p = pileByName(d.pile);
+  if(!p) return;
+  var idx = p.indexOf(d.id);
+  if(idx < 0) return;
+  if(d.pile === 'waste' || d.pile.charAt(0) === 'f') idx = p.length-1;
+  if(d.pile.charAt(0) === 't' && !faceUpAt(d.pile, idx)) return;
+  suppressClickUntil = Date.now() + 400;
+  doMove(d.pile, idx, to);
+});
+$('#board').addEventListener('pointercancel', function(){ drag = null; });
+
+/* ---------- 按钮 ---------- */
+$('#btnDraw').addEventListener('click', drawStock);
 $('#btnAuto').addEventListener('click', autoCollect);
 $('#btnUndo').addEventListener('click', undo);
 $('#btnHint').addEventListener('click', showHint);
 $('#btnPause').addEventListener('click', function(){
   if(!S.started || S.over) return;
-  S.paused=!S.paused;
-  this.textContent = S.paused?'继续':'暂停';
-  if(S.paused) showOv('ovPause'); else hideOv();
+  setPaused(!S.paused);
 });
-$('#btnNew').addEventListener('click', function(){ restart(); });
-$('#btnStart').addEventListener('click', function(){
-  if(window.glProgress) glProgress.clear();
-  S.started=true; S.paused=false;
-  hideOv(); render(); updateHUD();
-});
-$('#btnResume').addEventListener('click', function(){
-  S.paused=false; $('#btnPause').textContent='暂停'; hideOv();
-});
-$('#btnRestart2').addEventListener('click', restart);
+$('#btnNew').addEventListener('click', function(){ startNew(S.diff); });
+$('#btnStart').addEventListener('click', function(){ startNew(S.pickDiff); });
+$('#btnResume').addEventListener('click', function(){ setPaused(false); });
+$('#btnRestart2').addEventListener('click', function(){ startNew(S.diff); });
+$('#btnRestart3').addEventListener('click', function(){ startNew(S.diff); });
+$('#btnAgain').addEventListener('click', function(){ startNew(S.diff); });
 $('#btnUndo2').addEventListener('click', undo);
-$('#btnRestart3').addEventListener('click', restart);
-$('#btnAgain').addEventListener('click', restart);
+$('#btnRulesTop').addEventListener('click', openRules);
+$('#btnRules').addEventListener('click', openRules);
+$('#btnRulesClose').addEventListener('click', closeRules);
+$('#btnChangeDiff').addEventListener('click', function(){
+  S.pickDiff = S.diff;
+  updateStartUI();
+  showOv('ovStart');
+});
+$('#btnBackGame').addEventListener('click', function(){
+  setPaused(true);
+});
+$$('.diffbtn').forEach(function(b){
+  b.addEventListener('click', function(){
+    S.pickDiff = b.dataset.diff;
+    updateStartUI();
+  });
+});
 
-function restart(){
+function startNew(diffKey){
+  if(!DIFFS[diffKey]) diffKey = 'normal';
+  S.pickDiff = diffKey;
+  resetState(diffKey);
+  S.started = true; S.paused = false;
   if(window.glProgress) glProgress.clear();
-  newDeck();
-  S.started=true; S.paused=false; S.over=false;
-  $('#btnPause').textContent='暂停';
   hideOv(); render(); updateHUD();
-  toast('已重新发牌');
+  toast('新局：' + DIFFS[diffKey].label + ' · 抽 ' + DIFFS[diffKey].draw + ' 张');
+  return true;
 }
 
+/* ---------- 键盘 ---------- */
+function pileNameOfFocus(){
+  if(S.focus < 0) return null;
+  if(S.focus === 0) return 'stock';
+  if(S.focus === 1) return 'waste';
+  if(S.focus >= 2 && S.focus <= 8) return 't' + (S.focus-2);
+  return 'f' + (S.focus-9);
+}
 document.addEventListener('keydown', function(e){
-  var k=e.key;
+  var k = e.key;
   if($('#ovStart').classList.contains('on')){
-    if(k==='Enter'||k===' '){ e.preventDefault(); S.started=true; hideOv(); render(); updateHUD(); }
+    if(k === 'Enter' || k === ' '){ e.preventDefault(); startNew(S.pickDiff); }
+    else if(k === '1' || k === '2' || k === '3'){
+      S.pickDiff = ['easy','normal','hard'][(+k)-1];
+      updateStartUI();
+    }
     return;
   }
-  if(!S.started && !S.over) return;
-  if(k==='p'||k==='P'){ if(S.started && !S.over){ S.paused=!S.paused; $('#btnPause').textContent=S.paused?'继续':'暂停'; if(S.paused) showOv('ovPause'); else hideOv(); } return; }
-  if(k==='u'||k==='U'){ undo(); return; }
-  if(k==='h'||k==='H'){ showHint(); return; }
-  if(k==='r'||k==='R'){ restart(); return; }
-  if(k===' '){ e.preventDefault(); drawStock(); return; }
-  if(k==='Escape'){ S.sel=null; S.hint=null; render(); return; }
-  if(!S.started || S.paused || S.over) return;
-  if(k==='ArrowLeft'||k==='ArrowRight'){
-    e.preventDefault();
-    S.focus = (S.focus + (k==='ArrowRight'?1:12)) % 13;
-    var p=getPile(pileNameOfFocus());
-    S.focusIdx = p ? Math.max(0,p.length-1) : 0;
-    render();
+  if($('#ovRules').classList.contains('on')){
+    if(k === 'Escape' || k === 'Enter' || k === ' '){ e.preventDefault(); closeRules(); }
     return;
   }
-  if(k==='ArrowUp'||k==='ArrowDown'){
-    e.preventDefault();
-    var pn=pileNameOfFocus();
-    if(!pn) return;
-    var pp=getPile(pn);
-    if(!pp || !pp.length) return;
-    S.focusIdx = Math.max(0, Math.min(pp.length-1, S.focusIdx + (k==='ArrowDown'?1:-1)));
-    render();
+  if($('#ovEnd').classList.contains('on')){
+    if(k === 'Enter' || k === ' '){ e.preventDefault(); startNew(S.diff); }
     return;
   }
-  if(k==='Enter'){
+  if(!S.started || S.over) return;
+  if(k === 'p' || k === 'P'){ setPaused(!S.paused); return; }
+  if(k === 'u' || k === 'U'){ undo(); return; }
+  if(k === 'h' || k === 'H'){ showHint(); return; }
+  if(k === 'd' || k === 'D'){ e.preventDefault(); drawStock(); return; }
+  if(k === 'Escape'){ S.sel = null; S.hint = null; render(); return; }
+  if(k === 'ArrowLeft' || k === 'ArrowRight'){
     e.preventDefault();
-    var name=pileNameOfFocus();
+    S.focus = (S.focus + (k === 'ArrowRight' ? 1 : 12)) % 13;
+    var pn = pileNameOfFocus();
+    var pp = pn ? pileByName(pn) : null;
+    S.focusIdx = pp && pp.length ? pp.length-1 : 0;
+    render(); return;
+  }
+  if(k === 'ArrowUp' || k === 'ArrowDown'){
+    e.preventDefault();
+    var pn2 = pileNameOfFocus();
+    if(!pn2) return;
+    var pp2 = pileByName(pn2);
+    if(!pp2 || !pp2.length) return;
+    S.focusIdx = Math.max(0, Math.min(pp2.length-1, S.focusIdx + (k === 'ArrowDown' ? 1 : -1)));
+    render(); return;
+  }
+  if(k === 'Enter' || k === ' '){
+    e.preventDefault();
+    var name = pileNameOfFocus();
     if(!name) return;
-    if(S.sel){ if(!moveSelection(name)){ S.sel=null; render(); } return; }
-    if(name==='stock'){ drawStock(); return; }
-    var pile=getPile(name);
-    if(!pile || !pile.length) return;
-    var idx=Math.min(S.focusIdx,pile.length-1);
-    var id=pile[idx];
-    if(name==='waste'){ S.sel={pile:'waste',index:pile.length-1,cards:[pile[pile.length-1]]}; }
-    else if(name.charAt(0)==='t' && faceUp(id)){ S.sel={pile:name,index:idx,cards:pile.slice(idx)}; }
+    if(S.sel){
+      if(S.sel.pile === name){ S.sel = null; render(); return; }
+      if(!doMove(S.sel.pile, S.sel.index, name)){ S.sel = null; render(); }
+      return;
+    }
+    if(name === 'stock'){ drawStock(); return; }
+    var p = pileByName(name);
+    if(!p || !p.length) return;
+    var idx;
+    if(name === 'waste' || name.charAt(0) === 'f') idx = p.length-1;
+    else {
+      idx = Math.min(S.focusIdx, p.length-1);
+      if(!faceUpAt(name, idx)){ toast('这张牌还没翻开'); return; }
+    }
+    S.sel = { pile:name, index:idx, cards:p.slice(idx) };
     render();
   }
 });
-function pileNameOfFocus(){
-  if(S.focus<0) return null;
-  if(S.focus===0) return 'stock';
-  if(S.focus===1) return 'waste';
-  if(S.focus>=2 && S.focus<=8) return 't'+(S.focus-2);
-  return 'f'+(S.focus-9);
-}
 
 document.addEventListener('visibilitychange', function(){
-  if(document.hidden && S.started && !S.paused && !S.over){
-    S.paused=true; $('#btnPause').textContent='继续'; showOv('ovPause');
-  }
+  if(document.hidden && S.started && !S.paused && !S.over) setPaused(true);
 });
 
 /* ---------- 计时 ---------- */
 timer = setInterval(function(){
   if(!S.started || S.paused || S.over) return;
   S.sec++;
-  $('#hTime').textContent=fmt(S.sec);
-},1000);
+  $('#hTime').textContent = fmt(S.sec);
+}, 1000);
 
-/* ---------- 启动 ---------- */
-newDeck();
-layout();
-updateHUD();
-render();
+/* ---------- 存档：校验 / 序列化 / 还原 ---------- */
+function isIntArr(a){
+  if(!Array.isArray(a)) return false;
+  for(var i=0;i<a.length;i++){
+    var v = a[i];
+    if(typeof v !== 'number' || v % 1 !== 0 || v < 0 || v > 51) return false;
+  }
+  return true;
+}
+function validFoundation(p){
+  if(!p.length) return true;
+  var s = suit(p[0]);
+  for(var i=0;i<p.length;i++){
+    if(suit(p[i]) !== s || rank(p[i]) !== i+1) return false;
+  }
+  return true;
+}
+function readPiles(d){
+  if(!d || typeof d !== 'object') return null;
+  if(!isIntArr(d.st) || !isIntArr(d.wa)) return null;
+  if(!isIntArr(d.tu) || d.tu.length !== 7) return null;
+  if(!Array.isArray(d.fo) || d.fo.length !== 4) return null;
+  if(!Array.isArray(d.tb) || d.tb.length !== 7) return null;
+  var i, j, k, fo = [], tb = [], tu = [];
+  for(i=0;i<4;i++){ if(!isIntArr(d.fo[i])) return null; fo.push(d.fo[i].slice()); }
+  for(i=0;i<7;i++){
+    if(!isIntArr(d.tb[i])) return null;
+    tb.push(d.tb[i].slice());
+    tu.push(d.tu[i]);
+  }
+  var seen = {}, total = 0;
+  function take(arr){
+    for(var n=0;n<arr.length;n++){
+      var id = arr[n];
+      if(seen[id]) return false;
+      seen[id] = 1; total++;
+    }
+    return true;
+  }
+  if(!take(d.st) || !take(d.wa)) return null;
+  for(i=0;i<4;i++) if(!take(fo[i])) return null;
+  for(i=0;i<7;i++) if(!take(tb[i])) return null;
+  if(total !== 52) return null;
+  for(i=0;i<4;i++) if(!validFoundation(fo[i])) return null;
+  for(i=0;i<7;i++){
+    var len = tb[i].length;
+    if(tu[i] < 0 || tu[i] > len) return null;
+    var upStart = len - tu[i];
+    for(j=upStart+1;j<len;j++){
+      if(rank(tb[i][j]) !== rank(tb[i][j-1])-1) return null;
+      if(isRed(tb[i][j]) === isRed(tb[i][j-1])) return null;
+    }
+  }
+  return { st:d.st.slice(), wa:d.wa.slice(), fo:fo, tb:tb, tu:tu };
+}
+function readState(d){
+  if(!d || typeof d !== 'object' || !DIFFS[d.diff]) return null;
+  var D = DIFFS[d.diff];
+  var draw = (d.draw === 1 || d.draw === 3) ? d.draw : D.draw;
+  if(draw !== D.draw) return null;
+  var piles = readPiles(d);
+  if(!piles) return null;
+  var rl = (d.rl === -1) ? -1 : ((typeof d.rl === 'number' && d.rl >= 0 && d.rl <= 9) ? d.rl : D.redealLimit);
+  var ul = (d.ul === -1) ? -1 : ((typeof d.ul === 'number' && d.ul >= 0 && d.ul <= 999) ? d.ul : D.undoLimit);
+  var ru = (typeof d.ru === 'number' && d.ru >= 0) ? Math.min(d.ru|0, rl < 0 ? 999 : rl) : 0;
+  var uleft;
+  if(ul < 0) uleft = -1;
+  else uleft = (typeof d.uleft === 'number' && d.uleft >= 0) ? Math.min(d.uleft|0, ul) : ul;
+  var mv = (typeof d.mv === 'number' && d.mv >= 0) ? (d.mv|0) : 0;
+  var sec = (typeof d.sec === 'number' && d.sec >= 0) ? (d.sec|0) : 0;
+  var bs = (typeof d.bs === 'number' && isFinite(d.bs)) ? (d.bs|0) : 0;
+  var hist = [];
+  if(Array.isArray(d.hi)){
+    for(var i=0;i<d.hi.length;i++){
+      var h = d.hi[i], hp = readPiles(h);
+      if(!hp) continue;
+      hist.push({
+        st:hp.st, wa:hp.wa, fo:hp.fo, tb:hp.tb, tu:hp.tu,
+        mv:(typeof h.mv === 'number' && h.mv >= 0) ? (h.mv|0) : 0,
+        ru:(typeof h.ru === 'number' && h.ru >= 0) ? (h.ru|0) : 0,
+        ul:(typeof h.ul === 'number') ? (h.ul|0) : ul,
+        bs:(typeof h.bs === 'number' && isFinite(h.bs)) ? (h.bs|0) : 0
+      });
+    }
+    if(hist.length > 40) hist = hist.slice(-40);
+  }
+  return { diff:d.diff, draw:draw, rl:rl, ul:ul, ru:ru, uleft:uleft, mv:mv, sec:sec, bs:bs, piles:piles, hist:hist };
+}
+function applyState(v){
+  S.diff = v.diff; S.draw = v.draw;
+  S.redealLimit = v.rl; S.redealsUsed = v.ru;
+  S.undoLimit = v.ul; S.undosLeft = v.uleft;
+  S.stock = v.piles.st.slice(); S.waste = v.piles.wa.slice();
+  S.foundations = v.piles.fo.map(function(p){ return p.slice(); });
+  S.tableau = v.piles.tb.map(function(p){ return p.slice(); });
+  S.tu = v.piles.tu.slice();
+  S.moves = v.mv; S.sec = v.sec;
+  S.baseScore = v.bs; S.score = calcScore();
+  S.history = v.hist.slice();
+  S.sel = null; S.hint = null;
+  S.focus = 1; S.focusIdx = 0;
+}
+function serialize(){
+  return {
+    v:2, diff:S.diff, draw:S.draw,
+    rl:S.redealLimit, ru:S.redealsUsed, ul:S.undoLimit, uleft:S.undosLeft,
+    mv:S.moves, sec:S.sec, bs:S.baseScore,
+    st:S.stock.slice(), wa:S.waste.slice(),
+    fo:S.foundations.map(function(p){ return p.slice(); }),
+    tb:S.tableau.map(function(p){ return p.slice(); }),
+    tu:S.tu.slice(),
+    hi:S.history.slice(-30).map(function(h){
+      return { st:h.st, wa:h.wa, fo:h.fo, tb:h.tb, tu:h.tu, mv:h.mv, ru:h.ru, ul:h.ul, bs:h.bs };
+    })
+  };
+}
+function adapterSnapshot(){
+  if(S.over) return false;
+  if(!S.started) return null;
+  return serialize();
+}
+function adapterSummary(){
+  if(!S.started) return '';
+  var done = S.foundations.reduce(function(a,p){ return a+p.length; }, 0);
+  return DIFFS[S.diff].label + '·抽' + S.draw + '张 · ' + done + '/52 张 · ' + S.moves + '步';
+}
+function restoreSave(d){
+  var v = readState(d);
+  if(!v) return false;
+  applyState(v);
+  S.started = true;
+  S.paused = true;
+  S.over = false;
+  S.won = false;
+  $('#btnPause').textContent = '继续';
+  render(); updateHUD();
+  showOv('ovPause');
+  return true;
+}
 
+/* ---------- 调试接口（供自动化测试） ---------- */
 window.__solitaire = {
   state: function(){
     return {
-      stock:S.stock.length, waste:S.waste.length,
-      foundations:S.foundations.map(function(p){return p.length;}),
-      tableau:S.tableau.map(function(p){return p.length;}),
-      moves:S.moves, sec:S.sec, started:S.started, paused:S.paused, over:S.over,
-      history:S.history.length,
-      topWaste:S.waste.length?S.waste[S.waste.length-1]:null,
-      hint: findHint()
+      diff:S.diff, draw:S.draw,
+      stock:S.stock.slice(), waste:S.waste.slice(),
+      foundations:S.foundations.map(function(p){ return p.slice(); }),
+      tableau:S.tableau.map(function(p){ return p.slice(); }),
+      tableauUp:S.tu.slice(),
+      stockN:S.stock.length, wasteN:S.waste.length,
+      foundationN:S.foundations.map(function(p){ return p.length; }),
+      tableauN:S.tableau.map(function(p){ return p.length; }),
+      moves:S.moves, sec:S.sec, score:S.score, baseScore:S.baseScore,
+      redealsUsed:S.redealsUsed, redealLimit:S.redealLimit,
+      redealsLeft:S.redealLimit < 0 ? -1 : S.redealLimit - S.redealsUsed,
+      undosLeft:S.undosLeft, undoLimit:S.undoLimit,
+      history:S.history.length, started:S.started, paused:S.paused, over:S.over, won:S.won,
+      sel:S.sel ? { pile:S.sel.pile, index:S.sel.index, cards:S.sel.cards.slice() } : null,
+      hint:findHint(), best:readBest(S.diff)
     };
   },
+  newGame: startNew,
   draw: drawStock,
   undo: undo,
-  start: function(){ S.started=true; hideOv(); },
-  auto: autoCollect
+  hint: showHint,
+  auto: autoCollect,
+  move: function(from, idx, to){ return doMove(from, idx, to); },
+  load: function(d){
+    var ok = restoreSave(d);
+    if(ok){
+      S.paused = false;
+      $('#btnPause').textContent = '暂停';
+      hideOv(); render(); updateHUD();
+    }
+    return ok;
+  },
+  snapshot: adapterSnapshot,
+  summary: adapterSummary,
+  best: readBest
 };
 
-/* gl-progress adapter：进度存档（不改玩法） */
+/* ---------- gl-progress adapter ---------- */
 (function(){
   if(!window.glProgress) return;
-  function isArr(a){ return Object.prototype.toString.call(a)==='[object Array]'; }
-  function okPile(a){
-    if(!isArr(a)) return false;
-    for(var i=0;i<a.length;i++){
-      var v=a[i];
-      if(typeof v!=='number'||v%1!==0||v<0||v>51) return false;
-    }
-    return true;
-  }
-  function okPiles(a,n){
-    if(!isArr(a)||a.length!==n) return false;
-    for(var i=0;i<n;i++){ if(!okPile(a[i])) return false; }
-    return true;
-  }
-  function okFaces(a){
-    if(!isArr(a)||a.length!==52) return false;
-    for(var i=0;i<52;i++){ if(a[i]!==0&&a[i]!==1&&a[i]!==true&&a[i]!==false) return false; }
-    return true;
-  }
   glProgress.bind({
-    snapshot:function(){
-      if(S.over) return false;       // 已通关：清档
-      if(!S.started) return null;    // 开始页：保留旧档
-      return {
-        st:S.stock.slice(), wa:S.waste.slice(),
-        fo:S.foundations.map(function(p){ return p.slice(); }),
-        ta:S.tableau.map(function(p){ return p.slice(); }),
-        fc:CARDS.map(function(c){ return c.faceUp?1:0; }),
-        mv:S.moves, sec:S.sec, p:S.paused,
-        hi:S.history.slice(-40)
-      };
-    },
-    restore:function(d){
-      if(!d||typeof d!=='object') return;
-      if(!isArr(d.st)||!isArr(d.wa)) return;
-      if(!okPile(d.st)||!okPile(d.wa)) return;
-      if(!okPiles(d.fo,4)||!okPiles(d.ta,7)) return;
-      if(!okFaces(d.fc)) return;
-      var hist=[];
-      if(isArr(d.hi)){
-        for(var i=0;i<d.hi.length;i++){
-          var h=d.hi[i];
-          if(!h||typeof h!=='object') continue;
-          if(!okPile(h.stock)||!okPile(h.waste)) continue;
-          if(!okPiles(h.foundations,4)||!okPiles(h.tableau,7)) continue;
-          if(!okFaces(h.faces)) continue;
-          hist.push({
-            stock:h.stock.slice(), waste:h.waste.slice(),
-            foundations:h.foundations.map(function(p){ return p.slice(); }),
-            tableau:h.tableau.map(function(p){ return p.slice(); }),
-            faces:h.faces.slice(),
-            moves:(typeof h.moves==='number'&&h.moves>=0)?(h.moves|0):0
-          });
-        }
-      }
-      S.stock=d.st.slice(); S.waste=d.wa.slice();
-      S.foundations=d.fo.map(function(p){ return p.slice(); });
-      S.tableau=d.ta.map(function(p){ return p.slice(); });
-      for(var k=0;k<52;k++) CARDS[k].faceUp=!!d.fc[k];
-      S.moves=(typeof d.mv==='number'&&d.mv>=0)?(d.mv|0):0;
-      S.sec=(typeof d.sec==='number'&&d.sec>=0)?(d.sec|0):0;
-      S.history=hist;
-      S.sel=null; S.hint=null; S.focus=-1; S.focusIdx=0;
-      S.started=true; S.over=false; S.paused=false;
-      hideOv();
-      $('#btnPause').textContent='暂停';
-      render(); updateHUD();
-      if(d.p===true){ S.paused=true; $('#btnPause').textContent='继续'; showOv('ovPause'); }
-    },
-    summary:function(){
-      if(!S.started) return '';
-      var done=S.foundations.reduce(function(a,p){ return a+p.length; },0);
-      return '接龙 '+done+'/52 · '+S.moves+'步';
-    }
+    snapshot: adapterSnapshot,
+    restore: restoreSave,
+    summary: adapterSummary
   });
 })();
+
+/* ---------- 启动 ---------- */
+resetState('normal');
+S.pickDiff = 'normal';
+layout();
+updateHUD();
+render();
+updateStartUI();
+showOv('ovStart');
 })();
 </script>
 <!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->
