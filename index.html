@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GameLobby · 21 款单文件小游戏</title>
-<meta name="description" content="本地小游戏大厅：21 款单文件 HTML 小游戏，纯静态、断网可玩、无需安装。">
-<meta property="og:title" content="GameLobby · 21 款单文件小游戏">
-<meta property="og:description" content="纯静态小游戏大厅，21 款游戏断网可玩。">
+<title>GameLobby · 30 款单文件小游戏</title>
+<meta name="description" content="本地小游戏大厅：30 款单文件 HTML 小游戏，纯静态、断网可玩、无需安装。">
+<meta property="og:title" content="GameLobby · 30 款单文件小游戏">
+<meta property="og:description" content="纯静态小游戏大厅，30 款游戏断网可玩。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
 <style>
 :root{
@@ -154,7 +154,7 @@ button,input{font-family:inherit}
 <header class="topbar">
   <div class="brand">
     <span class="logo">🎮</span>
-    <div><h1>GameLobby</h1><p>21 款单文件小游戏 · 纯静态</p></div>
+    <div><h1>GameLobby</h1><p>30 款单文件小游戏 · 纯静态</p></div>
   </div>
   <div class="search-wrap">
     <input id="search" type="search" placeholder="搜索游戏名称 / 标签…" autocomplete="off" aria-label="搜索游戏">
@@ -943,7 +943,7 @@ function render() {
     const div = document.createElement('div');
     div.className = 'empty';
     div.innerHTML = '<div class="empty-icon">🕹️</div><h2>没有匹配的游戏</h2>' +
-      '<p>换个关键词，或点「全部」看看 21 款游戏。</p>';
+      '<p>换个关键词，或点「全部」看看 30 款游戏。</p>';
     grid.appendChild(div);
   } else {
     list.forEach((g) => grid.appendChild(cardEl(g)));
