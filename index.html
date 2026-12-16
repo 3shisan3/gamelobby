@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GameLobby · 30 款单文件小游戏</title>
-<meta name="description" content="本地小游戏大厅：30 款单文件 HTML 小游戏，纯静态、断网可玩、无需安装。">
-<meta property="og:title" content="GameLobby · 30 款单文件小游戏">
-<meta property="og:description" content="纯静态小游戏大厅，30 款游戏断网可玩。">
+<title>GameLobby · 网页游戏大厅</title>
+<meta name="description" content="选一款游戏，点开就玩。可搜索、收藏和查看最近玩过的游戏，支持本地离线与在线直达。">
+<meta property="og:title" content="GameLobby · 网页游戏大厅">
+<meta property="og:description" content="同一个大厅，畅玩本地和在线小游戏。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
 <style>
 :root{
   --bg:#0a0e17; --card:#151c2c; --card2:#1a2336; --line:#243049;
-  --txt:#e8ecf6; --muted:#8b96ad; --accent:#6d7dff; --accent2:#41c4ff;
+  --txt:#e8ecf6; --muted:#a5b0c6; --accent:#6d7dff; --accent2:#41c4ff;
   --ok:#34d399; --warn:#fbbf24;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -27,24 +27,24 @@ body{
 }
 button,input{font-family:inherit}
 ::selection{background:rgba(109,125,255,.35)}
+html{scroll-padding-top:90px}
+:focus-visible{outline:3px solid #ffdb83;outline-offset:2px}
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+main,.topbar-inner{max-width:1500px;margin:auto;padding-inline:clamp(16px,3vw,40px)}
 
 /* ---------- 顶栏 ---------- */
-.topbar{
-  position:sticky;top:0;z-index:20;
-  display:flex;align-items:center;gap:18px;flex-wrap:wrap;
-  padding:14px 28px;background:rgba(10,14,23,.82);
-  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
-}
-.brand{display:flex;align-items:center;gap:12px}
-.brand .logo{font-size:30px;filter:drop-shadow(0 0 10px rgba(109,125,255,.8))}
-.brand h1{font-size:20px;letter-spacing:1px}
-.brand p{font-size:11px;color:var(--muted)}
-.search-wrap{flex:1;min-width:200px;max-width:460px}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(10,14,23,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar-inner{display:flex;align-items:center;gap:24px;padding-block:14px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{font-size:21px;letter-spacing:.3px}
+.brand svg{width:38px;color:#75ddff;filter:drop-shadow(0 0 9px #5775ff70)}
+.search-wrap{flex:1;position:relative;max-width:460px}
+.search-wrap svg{position:absolute;width:18px;left:15px;top:12px;color:var(--muted);pointer-events:none}
 .search-wrap input{
-  width:100%;padding:9px 16px;background:var(--card);color:var(--txt);
-  border:1px solid var(--line);border-radius:999px;outline:none;font-size:14px;
-  transition:border-color .2s,box-shadow .2s;
+  width:100%;height:42px;padding:0 14px 0 42px;background:var(--card);color:var(--txt);
+  font-size:14px;border-radius:12px;border:1px solid var(--line);outline:none;
 }
+.search-wrap input::placeholder{color:var(--muted)}
 .search-wrap input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(109,125,255,.18)}
 .top-actions{display:flex;gap:10px;margin-left:auto}
 
@@ -55,81 +55,81 @@ button,input{font-family:inherit}
   background:var(--card2);text-decoration:none;display:inline-block;
 }
 .btn:active{transform:scale(.96)}
-.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 4px 14px rgba(109,125,255,.35)}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
 .btn.ghost:hover{color:var(--txt);border-color:var(--accent)}
 .btn.ghost.on{background:rgba(251,191,36,.14);border-color:var(--warn);color:var(--warn)}
-.btn.play{background:linear-gradient(135deg,#22c55e,#0ea5e9);box-shadow:0 4px 14px rgba(34,197,94,.3)}
-.btn.play:hover{box-shadow:0 6px 18px rgba(34,197,94,.45)}
+.btn.ghost{display:flex;gap:7px;align-items:center;min-height:42px;color:#d5dcec}
+.btn.ghost svg{width:18px}
+.btn.ghost.on svg{fill:currentColor}
 
-/* ---------- 最近玩过 ---------- */
-.recent{padding:18px 28px 0}
-.recent h2{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px;letter-spacing:.5px}
-.recent-row{display:flex;gap:10px;flex-wrap:wrap}
-.recent-item{
-  display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;cursor:pointer;
-  background:var(--card);border:1px solid var(--line);border-radius:999px;
-  font-size:13px;transition:border-color .2s,transform .15s;
-}
-.recent-item:hover{border-color:var(--accent);transform:translateY(-2px)}
-.recent-item .e{font-size:18px}
-
-/* ---------- 分类 ---------- */
-.chips{display:flex;gap:10px;flex-wrap:wrap;padding:18px 28px 0}
-.chip{
-  padding:7px 16px;border-radius:999px;cursor:pointer;
-  background:var(--card);border:1px solid var(--line);color:var(--muted);
-  font-size:13px;transition:all .2s;
-}
-.chip b{color:inherit;margin-left:4px;opacity:.7}
+/* ---------- 分区与分类 ---------- */
+.sources,.filters,.recent{display:flex;gap:16px;align-items:center}
+.sources{justify-content:space-between;border-bottom:1px solid var(--line);margin-top:6px}
+.tabs{display:flex;gap:26px}
+.tab{border:0;cursor:pointer;background:none;color:var(--muted);padding:18px 0;font-weight:600;font-size:16px;position:relative}
+.tab b{font-size:12px;margin-left:7px;display:inline-block;background:var(--card2);padding:2px 7px;border-radius:7px;vertical-align:2px}
+.tab[data-source="online"]{color:#67e8f9}
+.tab[data-source="online"] b{background:#164455}
+.tab:hover,.tab.on{color:var(--txt)}
+.tab.on::after{position:absolute;content:"";bottom:-1px;left:0;right:0;height:3px;border-radius:2px;background:linear-gradient(90deg,#797eff,#52e4fc)}
+.hint,.stats{color:var(--muted);font-size:13px}
+.hint.offline{color:var(--warn)}
+.filters{justify-content:space-between;padding-block:18px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:36px;padding:6px 15px;border-radius:999px;cursor:pointer;font-size:14px;
+  background:var(--card);border:1px solid var(--line);color:var(--muted)}
 .chip:hover{color:var(--txt);border-color:var(--accent)}
-.chip.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(109,125,255,.35)}
-.stats{padding:12px 30px 0;font-size:13px;color:var(--muted)}
-.stats b{color:var(--txt)}
+.chip.on{background:#32396a;border-color:#797eff;color:#eef0ff}
+.stats{white-space:nowrap}
+.recent{padding-top:16px}
+.recent h2{font-size:14px;font-weight:600;color:var(--muted);flex:none}
+.recent-row{display:flex;gap:10px;overflow-x:auto;padding:5px;scrollbar-width:thin}
+.recent-item{display:flex;flex:none;align-items:center;gap:7px;padding:7px 12px;min-height:40px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  font-size:14px;color:var(--txt);text-decoration:none}
+.recent-item:hover{border-color:var(--accent)}
+.recent-item .e{font-size:18px}
+.recent-item.online::after{content:"↗";color:#67e8f9}
 
-/* ---------- 网格 ---------- */
-.grid{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
-  gap:18px;padding:16px 28px 30px;
-}
+/* ---------- 游戏卡片 ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(264px,1fr));gap:20px;padding-bottom:20px}
 .card{
-  background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;
-  display:flex;flex-direction:column;cursor:pointer;
-  transition:transform .2s,box-shadow .25s,border-color .2s;
+  position:relative;isolation:isolate;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:16px;
+  display:flex;flex-direction:column;overflow:hidden;transition:transform .2s,box-shadow .2s,border-color .2s;
 }
-.card:hover{transform:translateY(-4px);border-color:rgba(109,125,255,.5);box-shadow:0 14px 30px rgba(0,0,0,.45),0 0 0 1px rgba(109,125,255,.25)}
-.cover{position:relative;height:148px;display:flex;align-items:center;justify-content:center}
-.cover::after{content:"";position:absolute;inset:0;background:radial-gradient(360px 140px at 50% -20%,rgba(255,255,255,.22),transparent 65%)}
-.cover .emoji{font-size:58px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4));transition:transform .25s}
-.card:hover .cover .emoji{transform:scale(1.12) rotate(-3deg)}
-.badge{
-  position:absolute;top:10px;right:10px;z-index:2;padding:3px 10px;font-size:11px;
-  border-radius:999px;background:rgba(0,0,0,.45);color:rgba(255,255,255,.92);backdrop-filter:blur(4px);
+.cover{position:relative;height:142px;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at top,#ffffff26,transparent 70%),linear-gradient(125deg,var(--from),var(--to))}
+.cover .emoji{font-size:58px;filter:drop-shadow(0 6px 12px #0005);transition:transform .25s}
+.online .cover::before{content:"";position:absolute;inset:0;
+  background-image:radial-gradient(#ffffff30 1px,transparent 1.3px);background-size:13px 13px;
+  mask-image:linear-gradient(125deg,#000,transparent 56%,#000)}
+.badge{position:absolute;right:10px;top:10px;font-size:12px;font-weight:600;line-height:1.5;
+  padding:3px 9px;border-radius:8px;background:#0a1425bd;color:#abf6ff}
+.badge.prog{top:auto;bottom:9px;right:auto;left:9px;color:#d1fae5;
+  max-width:calc(100% - 18px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.star{position:absolute;top:8px;left:8px;z-index:3;width:38px;height:38px;border-radius:50%;
+  border:1px solid #ffffff33;background:#08102188;color:white;font-size:21px;line-height:1;
+  cursor:pointer;display:grid;place-items:center}
+.star.on,.star:hover{color:var(--warn);border-color:var(--warn);background:#14172ac9}
+.info{padding:15px 16px 16px;display:flex;flex-direction:column;flex:1}
+.trow{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.trow h3{font-size:17px;overflow-wrap:anywhere}
+.cat{font-size:12px;color:#b3c4e4}
+.desc{margin-top:7px;font-size:14px;line-height:1.55;color:var(--muted);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:3.1em}
+.actions{padding-top:15px;margin-top:auto}
+.btn.play{display:flex;align-items:center;justify-content:center;min-height:40px;gap:8px;
+  border-radius:10px;background:#273751;color:#e5edff;font-size:14px}
+.online .play{color:#061b28;background:linear-gradient(112deg,#5de9d5,#55c8fa)}
+.play::after{content:"";position:absolute;inset:0;z-index:2}
+.play:active{transform:none}
+.card:has(.play:focus-visible){outline:3px solid #ffdb83;outline-offset:3px}
+.play:focus-visible{outline-offset:-3px}
+@media(hover:hover){
+  .card:has(.play:hover){transform:translateY(-3px);border-color:var(--accent2);box-shadow:0 12px 24px #0005}
+  .card:has(.play:hover) .emoji{transform:scale(1.1) rotate(-3deg)}
+  .card:not(.online) .play:hover{background:#37527b}
 }
-.badge.prog{
-  top:auto;bottom:10px;right:auto;left:10px;z-index:2;
-  max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  background:rgba(52,211,153,.22);color:#d1fae5;border:1px solid rgba(52,211,153,.55);
-}
-.star{
-  position:absolute;top:8px;left:8px;z-index:3;width:32px;height:32px;border-radius:50%;
-  border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.38);color:rgba(255,255,255,.65);
-  font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
-  transition:all .2s;backdrop-filter:blur(4px);
-}
-.star:hover{color:var(--warn);border-color:var(--warn);transform:scale(1.08)}
-.star.on{color:var(--warn);border-color:rgba(251,191,36,.85);background:rgba(251,191,36,.18)}
-.info{padding:13px 15px 15px;display:flex;flex-direction:column;flex:1}
-.trow{display:flex;align-items:center;gap:8px}
-.trow h3{font-size:16px;flex:1}
-.cat{padding:2px 9px;font-size:11px;border-radius:999px;background:var(--card2);color:var(--accent2);border:1px solid var(--line);white-space:nowrap}
-.desc{
-  margin-top:6px;font-size:12.5px;line-height:1.55;color:var(--muted);
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:40px;
-}
-.actions{margin-top:12px;display:flex;gap:8px;align-items:center}
-.actions .btn{padding:8px 15px;font-size:12.5px}
-.muted{color:var(--muted);font-size:12px}
 .empty{grid-column:1/-1;text-align:center;padding:70px 20px;color:var(--muted)}
 .empty-icon{font-size:56px;margin-bottom:10px}
 .empty h2{color:var(--txt);margin-bottom:8px;font-size:19px}
@@ -139,52 +139,125 @@ button,input{font-family:inherit}
 .footer a{color:var(--accent2);text-decoration:none}
 .footer a:hover{text-decoration:underline}
 
-@media (max-width:720px){
-  .topbar{padding:12px 16px}
-  .recent,.chips,.stats{padding-left:16px;padding-right:16px}
-  .grid{padding:14px 16px 26px;grid-template-columns:1fr 1fr;gap:12px}
-  .cover{height:112px}
-  .cover .emoji{font-size:42px}
-  .desc{-webkit-line-clamp:2}
-  .brand p{display:none}
+@media(max-width:920px){
+  .sources{flex-wrap:wrap;gap:0}
+  .hint{font-size:12px}
+  .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .filters{gap:8px}
+  .chip{padding-inline:11px}
 }
+@media(max-width:760px){
+  html{scroll-padding-top:124px}
+  .topbar-inner{flex-wrap:wrap;gap:10px;padding-block:10px}
+  .brand{gap:7px}
+  .brand h1{font-size:18px}
+  .brand svg{width:31px}
+  .top-actions{gap:7px}
+  .btn.ghost{padding:7px 10px;min-height:38px;gap:5px}
+  .search-wrap{order:3;flex-basis:100%;max-width:none}
+  .search-wrap input{font-size:16px}
+  .sources{margin-top:0}
+  .tabs{justify-content:space-between;width:100%;gap:8px}
+  .tab{font-size:15px;padding:15px 0}
+  .tab b{margin-left:4px;vertical-align:1px;padding-inline:6px}
+  .hint{display:none}
+  .hint.offline{display:block;padding-block:8px}
+  .filters{display:block;padding-block:12px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -5px;padding:5px}
+  .chip{flex:none;padding-inline:14px}
+  .stats:not(.filtered){display:none}
+  .stats.filtered{margin-top:5px}
+  .recent{gap:6px;padding-top:8px}
+  .recent h2{font-size:13px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .cover{height:112px}
+  .cover .emoji{font-size:40px}
+  .badge{font-size:11px;padding:2px 6px;top:8px;right:7px}
+  .badge.prog{top:auto;right:auto;left:7px;bottom:5px}
+  .star{top:5px;left:5px;width:36px;height:36px}
+  .info{padding:11px}
+  .trow h3{font-size:15px}
+  .cat{font-size:11px}
+  .desc{font-size:13px;margin-top:5px}
+  .actions{padding-top:12px}
+  .btn.play{padding:8px;min-height:42px}
+}
+@media(max-width:365px){
+  main,.topbar-inner{padding-inline:10px}
+  .grid{gap:9px}
+  .tab{font-size:14px}
+  .btn.ghost{padding-inline:7px}
+  .info{padding:9px}
+  .trow{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">
-    <span class="logo">🎮</span>
-    <div><h1>GameLobby</h1><p>30 款单文件小游戏 · 纯静态</p></div>
-  </div>
-  <div class="search-wrap">
-    <input id="search" type="search" placeholder="搜索游戏名称 / 标签…" autocomplete="off" aria-label="搜索游戏">
-  </div>
-  <div class="top-actions">
-    <button class="btn ghost" id="btnFav" title="只看收藏">⭐ 收藏</button>
-    <button class="btn ghost" id="btnRandom" title="随机来一款">🎲 随机</button>
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg viewBox="0 0 36 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h16q5 0 6 6l2 10q.5 7-5 6l-6-5H13l-6 5q-6 1-5-6l2-10q1-6 6-6Z"/><path d="M9 15h6m-3-3v6"/><circle cx="23" cy="16" r="1"/><circle cx="27" cy="13" r="1"/></svg>
+      <h1>GameLobby</h1>
+    </div>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input id="search" type="search" placeholder="搜游戏、玩法或标签" autocomplete="off" aria-label="搜索游戏">
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost" id="btnFav" title="只看收藏" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3 6.6 7 .9-5 5.1 1.3 7-6.3-3.3-6.3 3.3 1.3-7-5-5.1 7-.9Z"/></svg>收藏
+      </button>
+      <button class="btn ghost" id="btnRandom" title="随机来一款">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-6q2-3 4-3h2m-3-3 3 3-3 3"/></svg>随机
+      </button>
+    </div>
   </div>
 </header>
 
-<section class="recent" id="recentWrap" hidden>
-  <h2>最近玩过</h2>
-  <div class="recent-row" id="recentRow"></div>
-</section>
-
-<nav class="chips" id="chips" aria-label="游戏分类"></nav>
-<div class="stats" id="stats"></div>
-
 <main>
-  <section class="grid" id="grid" aria-live="polite"></section>
+  <div class="sources">
+    <nav class="tabs" aria-label="游戏来源">
+      <button class="tab" data-source="all">全部游戏</button>
+      <button class="tab" data-source="online">在线直达<b id="onlineCount"></b></button>
+      <button class="tab" data-source="local">本地离线<b id="localCount"></b></button>
+    </nav>
+    <p class="hint" id="networkHint" role="status"></p>
+  </div>
+  <section class="recent" id="recentWrap" hidden>
+    <h2>最近玩过</h2>
+    <div class="recent-row" id="recentRow"></div>
+  </section>
+  <div class="filters">
+    <nav class="chips" id="chips" aria-label="游戏分类"></nav>
+    <div class="stats" id="stats" role="status"></div>
+  </div>
+  <section class="grid" id="grid" aria-label="游戏列表"></section>
 </main>
 
 <footer class="footer">
-  <div>GameLobby · MIT 开源 · 全部游戏永久免费</div>
+  <div>GameLobby · MIT 开源 · 本地游戏可离线玩</div>
   <div>
     <a href="https://github.com/3shisan3/gamelobby">GitHub 源码</a> ·
     <a href="https://sszc.space/buy/">离线游戏盒 / 造游脚手架</a> ·
     <a href="https://github.com/3shisan3/gamelobby/blob/main/docs/%E5%A6%82%E4%BD%95%E5%86%99%E4%B8%80%E4%B8%AA%E5%B0%8F%E6%B8%B8%E6%88%8F.md">如何写一个小游戏</a>
   </div>
 </footer>
+
+<template id="game-card">
+  <article class="card">
+    <div class="cover">
+      <button class="star"></button>
+      <span class="emoji" aria-hidden="true"></span>
+      <span class="badge" hidden></span>
+    </div>
+    <div class="info">
+      <div class="trow"><h3></h3><span class="cat"></span></div>
+      <p class="desc"></p>
+      <div class="actions"><a class="btn play"></a></div>
+    </div>
+  </article>
+</template>
 
 <script>
 /* 游戏清单：由各 games/<id>/game.json 汇总内联，
@@ -769,13 +842,113 @@ const GAMES = [
     ]
   }
 ];
+const ONLINE_GAMES = [
+  {
+    "id": "abyss-foundry",
+    "name": "深渊热泉",
+    "desc": "铺好热泉管道，让一种生物的代谢物养活下一种。",
+    "category": "模拟",
+    "tags": [
+      "深海",
+      "生态",
+      "食物链",
+      "自动化"
+    ],
+    "emoji": "🐙",
+    "color": "#087c9a"
+  },
+  {
+    "id": "rail-survivors",
+    "name": "废土列车",
+    "desc": "收集零件，在车顶搭建防线，护送列车冲出重围。",
+    "category": "射击",
+    "tags": [
+      "生存",
+      "建造",
+      "塔防",
+      "列车"
+    ],
+    "emoji": "🚂",
+    "color": "#c54c24"
+  },
+  {
+    "id": "rift-squad",
+    "name": "裂隙小队",
+    "desc": "看穿对手的下一步，改变地形，带三人小队闯出矿区。",
+    "category": "策略",
+    "tags": [
+      "战棋",
+      "回合制",
+      "小队",
+      "战术"
+    ],
+    "emoji": "⛏️",
+    "color": "#6351ce"
+  },
+  {
+    "id": "ember-duel",
+    "name": "余烬对决",
+    "desc": "排好火、水、雷、土的出牌顺序，打出连锁反应。",
+    "category": "策略",
+    "tags": [
+      "卡牌",
+      "元素",
+      "对战",
+      "连锁"
+    ],
+    "emoji": "🔥",
+    "color": "#bb3356"
+  },
+  {
+    "id": "upside-rift",
+    "name": "倒悬回廊",
+    "desc": "一键翻转重力，让上下两个角色一起穿过机关。",
+    "category": "益智",
+    "tags": [
+      "解谜",
+      "平台",
+      "重力",
+      "双角色"
+    ],
+    "emoji": "🌀",
+    "color": "#514bbf"
+  },
+  {
+    "id": "familiar-inn",
+    "name": "灵宠旅舍",
+    "desc": "按旅客的喜好挑选灵宠，连续配对升级旅舍。",
+    "category": "休闲",
+    "tags": [
+      "配对",
+      "拖拽",
+      "经营",
+      "像素"
+    ],
+    "emoji": "🐾",
+    "color": "#ae4d86"
+  },
+  {
+    "id": "shelf-era",
+    "name": "货架纪元",
+    "desc": "布置货架和拣货站，调度机器人送货，扩建仓库。",
+    "category": "模拟",
+    "tags": [
+      "经营",
+      "仓储",
+      "物流",
+      "自动化"
+    ],
+    "emoji": "🤖",
+    "color": "#0e8781"
+  }
+];
 
 const FAV_KEY = 'gl_favs';
 const RECENT_KEY = 'gl_recent';
 const RECENT_MAX = 8;
 
 const $ = (s) => document.querySelector(s);
-const state = { q: '', cat: '全部', favOnly: false };
+const state = { q: '', cat: '全部', source: 'all', favOnly: false };
 
 function readJSON(key, fallback) {
   try {
@@ -810,150 +983,183 @@ function readProgressMap() {
   } catch (e) {} // 隐私模式禁用 localStorage 时静默跳过
   return map;
 }
-function escHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* 只合并展示索引；同步脚本仍然只更新本地清单。 */
+const normalize = (value) => value.replace(/\s+/g, '').toLowerCase();
+const byId = new Map(GAMES.map(g => [g.id, { ...g, online: false }]));
+const usedNames = new Set(GAMES.map(g => normalize(g.name)));
+const onlineGames = [];
+for (const g of ONLINE_GAMES) {
+  if (!g || typeof g.id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(g.id) ||
+      'url' in g || typeof g.name !== 'string' || !g.name.trim() || byId.has(g.id) ||
+      usedNames.has(normalize(g.name)) || !/^#[0-9a-f]{6}$/i.test(g.color) || !Array.isArray(g.tags)) continue;
+  const game = { ...g, online: true };
+  byId.set(g.id, game);
+  usedNames.add(normalize(g.name));
+  onlineGames.push(game);
+}
+const locals = [...byId.values()].filter(g => !g.online).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+// 混排首屏可直接开玩两类游戏，断网时先展示本地。
+function gamesForSource() {
+  if (state.source === 'local') return locals;
+  if (state.source === 'online') return onlineGames;
+  if (!navigator.onLine) return locals.concat(onlineGames);
+  const games = [];
+  for (let i = 0; i < Math.max(locals.length, onlineGames.length); i++) {
+    if (onlineGames[i]) games.push(onlineGames[i]);
+    if (locals[i]) games.push(locals[i]);
+  }
+  return games;
 }
 
-let favs = readJSON(FAV_KEY, []).filter((id) => GAMES.some((g) => g.id === id));
-let recent = readJSON(RECENT_KEY, []).filter((id) => GAMES.some((g) => g.id === id));
+function savedIds(key) {
+  const saved = readJSON(key, []);
+  return Array.isArray(saved) ? saved.filter(id => byId.has(id)) : [];
+}
+let favs = savedIds(FAV_KEY);
+let recent = savedIds(RECENT_KEY).slice(0, RECENT_MAX);
 let progress = readProgressMap();
-
-const byId = new Map(GAMES.map((g) => [g.id, g]));
-
-function saveFavs() { writeJSON(FAV_KEY, favs); }
-function saveRecent() { writeJSON(RECENT_KEY, recent); }
-
-function play(id) {
-  const game = byId.get(id);
-  if (!game) return;
-  recent = [id].concat(recent.filter((x) => x !== id)).slice(0, RECENT_MAX);
-  saveRecent();
-  location.href = 'games/' + encodeURIComponent(id) + '/index.html?from=lobby' +
-    (progress[id] ? '&resume=1' : '');
-}
-
-function toggleFav(id, ev) {
-  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
-  favs = favs.includes(id) ? favs.filter((x) => x !== id) : favs.concat(id);
-  saveFavs();
-  render();
-}
 
 function matches(game) {
   if (state.favOnly && !favs.includes(game.id)) return false;
   if (state.cat !== '全部' && game.category !== state.cat) return false;
-  const q = state.q.trim().toLowerCase();
-  if (!q) return true;
-  const hay = [game.name, game.category, game.desc, (game.tags || []).join(' ')]
-    .join(' ').toLowerCase();
-  return hay.includes(q);
+  const text = [game.name, game.id, game.category, game.desc, ...(game.tags || [])].join(' ');
+  return normalize(text).includes(normalize(state.q));
 }
 
-function cardEl(game) {
-  const el = document.createElement('article');
-  el.className = 'card';
-  el.tabIndex = 0;
-  el.setAttribute('role', 'link');
-  el.setAttribute('aria-label', '开始玩 ' + game.name);
-
-  const fav = favs.includes(game.id);
-  const c0 = (game.color && game.color[0]) || '#6d7dff';
-  const c1 = (game.color && game.color[1]) || '#41c4ff';
-  const prog = progress[game.id];
-
-  el.innerHTML =
-    '<div class="cover" style="background:linear-gradient(135deg,' + c0 + ',' + c1 + ')">' +
-      '<button class="star' + (fav ? ' on' : '') + '" title="' + (fav ? '取消收藏' : '加入收藏') + '" ' +
-        'aria-label="' + (fav ? '取消收藏' : '加入收藏') + '">' + (fav ? '★' : '☆') + '</button>' +
-      '<span class="badge">' + game.category + '</span>' +
-      (prog ? '<span class="badge prog">' +
-        (prog.s ? '继续 · ' + escHtml(prog.s) : '继续上次进度') + '</span>' : '') +
-      '<span class="emoji">' + (game.emoji || '🎮') + '</span>' +
-    '</div>' +
-    '<div class="info">' +
-      '<div class="trow"><h3></h3><span class="cat"></span></div>' +
-      '<p class="desc"></p>' +
-      '<div class="actions"><button class="btn play">▶ 开始游戏</button>' +
-        '<span class="muted">v' + (game.version || '1.0.0') + '</span></div>' +
-    '</div>';
-
-  el.querySelector('h3').textContent = game.name;
-  el.querySelector('.cat').textContent = game.category;
-  el.querySelector('.desc').textContent = game.desc || '';
-  el.querySelector('.star').addEventListener('click', (ev) => toggleFav(game.id, ev));
-  el.querySelector('.play').addEventListener('click', (ev) => { ev.stopPropagation(); play(game.id); });
-  el.addEventListener('click', () => play(game.id));
-  el.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); play(game.id); }
-  });
-  return el;
-}
-
-function renderChips() {
-  const counts = new Map();
-  GAMES.forEach((g) => counts.set(g.category, (counts.get(g.category) || 0) + 1));
-  const cats = ['全部'].concat(Array.from(counts.keys()).sort((a, b) => counts.get(b) - counts.get(a)));
-
-  const nav = $('#chips');
-  nav.innerHTML = '';
-  cats.forEach((cat) => {
-    const n = cat === '全部' ? GAMES.length : counts.get(cat);
-    const b = document.createElement('button');
-    b.className = 'chip' + (state.cat === cat ? ' on' : '');
-    b.innerHTML = cat + '<b>' + n + '</b>';
-    b.addEventListener('click', () => { state.cat = cat; render(); });
-    nav.appendChild(b);
+/* 卡片与最近玩过共用原生链接；在线地址只从已校验的 id 生成。 */
+function bindGameLink(link, game) {
+  const id = game.id;
+  if (game.online) {
+    link.href = 'https://3shisan3.github.io/' + id + '/';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.title = '需联网，在新标签页打开';
+  } else {
+    link.href = 'games/' + encodeURIComponent(id) + '/index.html?from=lobby' +
+      (progress[id] ? '&resume=1' : '');
+  }
+  link.setAttribute('aria-label', (progress[id] && !game.online ? '继续游戏 ' : '开始游戏 ') +
+    game.name + (game.online ? '，需联网，在新标签页打开' : ''));
+  link.addEventListener('click', ev => {
+    if (game.online && !navigator.onLine) {
+      ev.preventDefault();
+      $('#networkHint').textContent = '已离线，连接网络后再玩「' + game.name + '」';
+      return;
+    }
+    recent = [id, ...recent.filter(x => x !== id)].slice(0, RECENT_MAX);
+    writeJSON(RECENT_KEY, recent);
+    if (game.online) renderRecent();
   });
 }
 
 function renderRecent() {
-  const wrap = $('#recentWrap');
-  if (!recent.length) { wrap.hidden = true; return; }
-  wrap.hidden = false;
+  $('#recentWrap').hidden = !recent.length;
   const row = $('#recentRow');
-  row.innerHTML = '';
-  recent.forEach((id) => {
-    const g = byId.get(id);
-    if (!g) return;
-    const item = document.createElement('div');
-    item.className = 'recent-item';
-    item.innerHTML = '<span class="e">' + (g.emoji || '🎮') + '</span><span></span>';
-    item.lastElementChild.textContent = g.name;
-    item.addEventListener('click', () => play(id));
-    row.appendChild(item);
+  const focused = row.contains(document.activeElement);
+  row.replaceChildren(...recent.map(id => {
+    const game = byId.get(id);
+    const item = document.createElement('a');
+    item.className = 'recent-item' + (game.online ? ' online' : '');
+    item.textContent = game.emoji + ' ' + game.name;
+    bindGameLink(item, game);
+    return item;
+  }));
+  if (focused) row.firstElementChild.focus({preventScroll:true});
+}
+
+function cardEl(game) {
+  const card = $('#game-card').content.firstElementChild.cloneNode(true);
+  const { id, name, online, color } = game;
+  const prog = !online && progress[id];
+  card.dataset.id = id;
+  card.classList.toggle('online', !!online);
+  const cover = card.querySelector('.cover');
+  cover.style.setProperty('--from', online ? color : color[0]);
+  cover.style.setProperty('--to', online ? '#19234a' : color[1]);
+  card.querySelector('.emoji').textContent = game.emoji || '🎮';
+  card.querySelector('h3').textContent = name;
+  card.querySelector('.cat').textContent = game.category;
+  card.querySelector('.desc').textContent = game.desc;
+  const badge = card.querySelector('.badge');
+  if (online || prog) {
+    badge.hidden = false;
+    badge.classList.toggle('prog', !!prog);
+    badge.textContent = online ? '需联网' : (prog.s ? '继续 · ' + prog.s : '继续上次进度');
+  }
+  const star = card.querySelector('.star');
+  const fav = favs.includes(id);
+  star.classList.toggle('on', fav);
+  star.title = fav ? '取消收藏' : '加入收藏';
+  star.setAttribute('aria-label', star.title + ' ' + name);
+  star.setAttribute('aria-pressed', String(fav));
+  star.textContent = fav ? '★' : '☆';
+  star.addEventListener('click', ev => {
+    favs = fav ? favs.filter(x => x !== id) : favs.concat(id);
+    writeJSON(FAV_KEY, favs);
+    render();
+    if (ev.detail === 0) {
+      const target = Array.from(document.querySelectorAll('.card')).find(c => c.dataset.id === id);
+      (target ? target.querySelector('.star') : $('#btnFav')).focus();
+    }
   });
+  const link = card.querySelector('.play');
+  link.textContent = online ? '开始游戏 ↗' : (prog ? '▶ 继续游戏' : '▶ 开始游戏');
+  bindGameLink(link, game);
+  return card;
+}
+
+function select(button, on) {
+  button.classList.toggle('on', on);
+  button.setAttribute('aria-pressed', String(on));
+}
+
+function renderChips() {
+  const counts = new Map();
+  for (const g of gamesForSource()) counts.set(g.category, (counts.get(g.category) || 0) + 1);
+  const cats = ['全部', ...[...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a))];
+  const chips = $('#chips');
+  chips.replaceChildren(...cats.map(cat => {
+    const button = document.createElement('button');
+    button.className = 'chip';
+    button.textContent = cat;
+    button.addEventListener('click', () => { state.cat = cat; render(); });
+    return button;
+  }));
+  chips.scrollLeft = 0;
 }
 
 function render() {
-  progress = readProgressMap();
-  renderRecent();
-  renderChips();
-
-  const list = GAMES.filter(matches).sort((a, b) => {
-    const fa = favs.includes(a.id) ? 0 : 1;
-    const fb = favs.includes(b.id) ? 0 : 1;
-    if (fa !== fb) return fa - fb;
-    return a.name.localeCompare(b.name, 'zh-CN');
-  });
-
+  document.querySelectorAll('.tab').forEach(b => select(b, b.dataset.source === state.source));
+  document.querySelectorAll('.chip').forEach(b => select(b, b.textContent === state.cat));
+  select($('#btnFav'), state.favOnly);
+  const list = gamesForSource().filter(matches).sort((a, b) => favs.includes(b.id) - favs.includes(a.id));
   const grid = $('#grid');
-  grid.innerHTML = '';
+  grid.replaceChildren(...list.map(cardEl));
   if (!list.length) {
-    const div = document.createElement('div');
-    div.className = 'empty';
-    div.innerHTML = '<div class="empty-icon">🕹️</div><h2>没有匹配的游戏</h2>' +
-      '<p>换个关键词，或点「全部」看看 30 款游戏。</p>';
-    grid.appendChild(div);
-  } else {
-    list.forEach((g) => grid.appendChild(cardEl(g)));
+    grid.innerHTML = '<div class="empty"><h2>没有匹配的游戏</h2><button class="btn">查看全部游戏</button></div>';
+    $('.empty button').addEventListener('click', () => {
+      $('#search').value = state.q = '';
+      state.favOnly = false;
+      $('.tab').click();
+      $('#search').focus();
+    });
   }
-
-  $('#stats').innerHTML = '共 <b>' + GAMES.length + '</b> 款 · 当前显示 <b>' + list.length +
-    '</b> 款 · 收藏 <b>' + favs.length + '</b> 款';
-  $('#btnFav').classList.toggle('on', state.favOnly);
+  const stats = $('#stats');
+  stats.classList.toggle('filtered', !!state.q || state.favOnly || state.cat !== '全部');
+  stats.textContent = '显示 ' + list.length + ' 款 · 已收藏 ' + favs.length + ' 款';
 }
 
+$('#localCount').textContent = GAMES.length;
+$('#onlineCount').textContent = onlineGames.length;
+document.querySelectorAll('.tab').forEach(button => {
+  button.addEventListener('click', () => {
+    state.source = button.dataset.source;
+    state.cat = '全部';
+    renderChips();
+    render();
+  });
+});
 $('#search').addEventListener('input', (ev) => {
   state.q = ev.target.value;
   render();
@@ -964,15 +1170,28 @@ $('#btnFav').addEventListener('click', () => {
   render();
 });
 $('#btnRandom').addEventListener('click', () => {
-  const pool = GAMES.filter(matches);
-  const pick = (pool.length ? pool : GAMES)[Math.floor(Math.random() * (pool.length ? pool.length : GAMES.length))];
-  if (pick) play(pick.id);
+  const pool = document.querySelectorAll(navigator.onLine ? '.card .play' : '.card:not(.online) .play');
+  if (pool.length) pool[Math.floor(Math.random() * pool.length)].click();
+  else if (!navigator.onLine) $('#networkHint').textContent = '已离线，请切换到本地离线再随机游戏';
+  else $('#stats').textContent = '没有可随机的游戏，请更换筛选条件';
 });
 
-// 从游戏返回（含 bfcache 恢复）时刷新进度徽标
-window.addEventListener('pageshow', (ev) => { if (ev.persisted) render(); });
+function refresh() {
+  const hint = $('#networkHint');
+  hint.classList.toggle('offline', !navigator.onLine);
+  hint.textContent = navigator.onLine ? '在线游戏在新标签页打开 ↗' : '已离线，可玩已下载的本地游戏';
+  progress = readProgressMap();
+  renderRecent();
+  render();
+}
 
-render();
+window.addEventListener('online', refresh);
+window.addEventListener('offline', refresh);
+// 从游戏返回（含 bfcache 恢复）时刷新进度徽标
+window.addEventListener('pageshow', ev => { if (ev.persisted) refresh(); });
+
+renderChips();
+refresh();
 </script>
 </body>
 </html>

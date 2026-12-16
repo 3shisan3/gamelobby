@@ -1,6 +1,8 @@
-# GameLobby · 30 款单文件小游戏
+# GameLobby · 网页游戏大厅
 
-**一个 HTML 文件就是整个大厅**：30 款自研网页小游戏，全部塞在仓库里，纯静态、零依赖、断网可玩。拷到 U 盘、丢进任意静态托管、或者直接双击打开都能玩。
+**[打开大厅，选一款直接玩 →](https://3shisan3.github.io/gamelobby/)**
+
+30 款本地小游戏可以随仓库下载，断网也能玩。标有「在线」的游戏需要联网，点卡片就能进入游戏页面，不用打开各自的代码仓库。
 
 [🎮 在线试玩](https://3shisan3.github.io/gamelobby/) · [📦 离线游戏盒](https://sszc.space/buy/) · [🐍 Node 服务器版](../../tree/node-server) · [⭐ Star](https://github.com/3shisan3/gamelobby)
 
@@ -13,11 +15,11 @@
 ## 这是什么
 
 - **30 款游戏，30 个 `index.html`**：每款游戏都是单文件，CSS/JS 内联、零外部请求，用 `file://` 直接打开就能玩。
-- **大厅是纯静态的**：`index.html` 内联了一份 `games.json` 清单（从各游戏目录的 `game.json` 汇总而来），搜索、分类、收藏、最近玩过全部在浏览器里用 `localStorage` 完成，没有后端、没有构建步骤。
+- **大厅是纯静态的**：两份游戏清单都在 `index.html` 里。搜索和分类在浏览器内完成，收藏、最近玩过保存在本机。无需后端或构建步骤。
 - **没有框架、没有依赖**：不需要 Node、不需要 `npm install`、不需要联网加载任何 CDN 资源。
 - **MIT 全开源**：大厅代码和 30 款游戏全部开源，永久免费（见下方[免费与付费](#免费与付费)）。
 
-## 30 款游戏
+## 30 款本地游戏
 
 | 游戏 | 分类 | 一句话 |
 | --- | --- | --- |
@@ -56,7 +58,7 @@
 
 ### ① 直接在线玩（最省事）
 
-打开 <https://3shisan3.github.io/gamelobby/> ，点卡片就开始。这是本仓库 `main` 分支的 GitHub Pages 部署，纯静态，没有服务端。
+打开 <https://3shisan3.github.io/gamelobby/>，点卡片就开始。大厅由本仓库的 `main` 分支部署到 GitHub Pages。
 
 ### ② 双击「离线游戏盒」单文件
 
@@ -145,7 +147,9 @@ games/catch-star/
 
 **第三步：把清单加进大厅**
 
-打开根目录 `index.html`，找到 `const GAMES = [...]`，按同样的格式追加一条（字段与 `game.json` 一致），刷新页面就能看到新卡片。
+- 本地游戏：把 `game.json` 的内容追加到根目录 `index.html` 的 `GAMES` 数组，更新上面的表格。保留 `const GAMES = ` 后的标准 JSON 数组格式，方便自动同步。
+- 在线游戏：只在 `ONLINE_GAMES` 里追加一条记录，格式参照已有条目。`color` 用 `#rrggbb`，`id` 用小写字母、数字和连字符。链接固定指向 `https://3shisan3.github.io/<id>/`，不能自定义跳转地址。
+- 同一 `id` 出现两次时优先展示本地版。在线入口不计入离线数量，也不包含在离线包里。
 
 游戏写法（画布自适应、开始/结束浮层、禁用 `alert`、最高分用 `localStorage`）的完整规范和可运行模板见 **[docs/如何写一个小游戏.md](docs/如何写一个小游戏.md)**，模板在 `devkit/template/`。
 
