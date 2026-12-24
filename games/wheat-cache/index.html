@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<!--
+  藏麦暗格（wheat-cache）—— 单文件小游戏，全部代码原创，零外链，断网可玩。
+  玩法机制：收割麦穗凑公粮 → 余粮藏进暗格 → 封好活板门，等检查员到来前完成。
+  素材（均为 CC0，本地相对路径引用）：
+  - Kenney Tiny Farm（assets/farm/*.png）— 作者 Kenney，许可 CC0
+  - Kenney UI Pack（assets/ui/*.png）— 作者 Kenney，许可 CC0
+  - Kenney Interface Sounds（assets/audio/stash.ogg, pass.ogg, fail.ogg, click.ogg）— 作者 Kenney，许可 CC0
+  - Kenney RPG Audio（assets/audio/harvest.ogg, seal.ogg）— 作者 Kenney，许可 CC0
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>藏麦暗格 · 收麦充粮，暗格藏麦</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden}
+  body{
+    background:
+      radial-gradient(900px 520px at 78% -10%,rgba(251,146,60,.28),transparent 60%),
+      radial-gradient(700px 420px at 8% 110%,rgba(120,53,15,.5),transparent 62%),
+      linear-gradient(170deg,#1b1207,#2a1708 55%,#160d06);
+    color:#fef3c7;
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;flex-direction:column;
+  }
+  #top{padding:46px 10px 4px;flex:none}
+  #hud{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;
+    max-width:860px;margin:0 auto;padding:6px 8px;
+    background:rgba(43,24,10,.8);border:1px solid rgba(253,230,138,.32);
+    border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);
+  }
+  .chip{
+    font-size:13px;font-weight:600;color:#fde68a;background:rgba(0,0,0,.24);
+    border-radius:999px;padding:4px 9px;white-space:nowrap;
+  }
+  .chip b{color:#fff7d6;font-size:14px}
+  .chip.full b{color:#86efac}
+  .hbtn{
+    min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:10px;
+    background:url("assets/ui/btn-blue.png") center/100% 100% no-repeat;
+    color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;
+    text-shadow:0 1px 2px rgba(0,0,0,.55);touch-action:manipulation;white-space:nowrap;
+  }
+  .hbtn.primary{background-image:url("assets/ui/btn-green.png")}
+  .hbtn:active{transform:translateY(1px)}
+  #wrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 8px 8px}
+  canvas{
+    display:block;border-radius:14px;background:#1a1208;touch-action:none;
+    box-shadow:0 10px 28px rgba(0,0,0,.5);
+  }
+  .overlay{
+    position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:12px;padding:56px 18px 22px;
+    background:rgba(12,7,3,.82);text-align:center;overflow-y:auto;
+  }
+  .overlay h1{margin:0;font-size:clamp(26px,7vw,38px);color:#fef3c7;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+  .overlay p{margin:0;max-width:510px;font-size:15px;line-height:1.65;color:#fde68a}
+  .overlay p.small{font-size:13px;color:#f8d7a0;line-height:1.7}
+  .art{display:flex;align-items:center;gap:10px}
+  .art img{width:72px;height:72px;image-rendering:pixelated;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
+  .art img.mid{width:88px;height:88px}
+  .btnrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;width:100%;max-width:580px}
+  .btn{
+    min-height:48px;min-width:128px;max-width:100%;padding:0 22px;border:0;border-radius:12px;
+    background:url("assets/ui/btn-green.png") center/100% 100% no-repeat;
+    color:#fff;font-family:inherit;font-size:17px;font-weight:700;cursor:pointer;
+    text-shadow:0 1px 3px rgba(0,0,0,.55);touch-action:manipulation;
+  }
+  .btn.alt{background-image:url("assets/ui/btn-blue.png")}
+  .btn.yellow{background-image:url("assets/ui/btn-yellow.png")}
+  .btn:active{transform:translateY(1px)}
+  .hidden{display:none!important}
+  @media (max-width:420px){
+    #top{padding:44px 6px 2px}
+    .chip{font-size:12px;padding:3px 7px}
+    .chip b{font-size:13px}
+    .hbtn{font-size:13px;padding:0 9px}
+    .art img{width:56px;height:56px}
+    .art img.mid{width:70px;height:70px}
+    .btn{min-width:118px;font-size:16px;padding:0 16px}
+  }
+  @media (max-height:480px){
+    #top{padding:40px 8px 2px}
+    .overlay{padding-top:42px;gap:8px}
+    .overlay h1{font-size:24px}
+    .overlay p{font-size:13px}
+    .art{display:none}
+    .btn{min-height:44px}
+  }
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="hud">
+    <span class="chip">第 <b id="day">1</b>/3 天</span>
+    <span class="chip">分数 <b id="score">0</b></span>
+    <span class="chip">最高 <b id="best">0</b></span>
+    <span class="chip" id="chipQuota">公粮 <b id="quota">0/12</b></span>
+    <span class="chip">余粮 <b id="surplus">0</b></span>
+    <span class="chip">暗格 <b id="hidden">0</b></span>
+    <span class="chip">剩余 <b id="time">30</b>s</span>
+    <button id="btnSeal" class="hbtn primary" type="button">封板</button>
+    <button id="btnPause" class="hbtn" type="button">暂停</button>
+    <button id="btnMute" class="hbtn" type="button">音效开</button>
+    <button id="btnRestart" class="hbtn" type="button">重开本局</button>
+  </div>
+</div>
+<div id="wrap"><canvas id="cv" width="640" height="720"></canvas></div>
+
+<div id="start" class="overlay">
+  <div class="art" aria-hidden="true">
+    <img src="assets/farm/farmer.png" alt="">
+    <img class="mid" src="assets/farm/wheat.png" alt="">
+    <img src="assets/farm/inspector.png" alt="">
+  </div>
+  <h1>藏麦暗格</h1>
+  <p>检查员每天傍晚来收公粮。先点成熟麦穗把公粮凑齐，再把多收的余粮塞进暗格、封好活板门；倒计时归零前没凑齐或没封好，就会被当场发现。</p>
+  <p class="small">点麦田收割 · 点暗格藏余粮 · 点「封板」或按 F 封板<br>键盘：方向键 / WASD 移动，1–9 选田，空格收割，H 藏粮，P / Esc 暂停，M 静音</p>
+  <div class="btnrow"><button id="btnStart" class="btn" type="button">开始收割</button></div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <h1>暂停中</h1>
+  <p>检查员还没进院子，喘口气再继续。</p>
+  <div class="btnrow"><button id="btnResume" class="btn" type="button">继续</button></div>
+</div>
+
+<div id="dayOver" class="overlay hidden">
+  <div class="art" aria-hidden="true">
+    <img src="assets/farm/farmer.png" alt="">
+    <img class="mid" src="assets/farm/wheat.png" alt="">
+  </div>
+  <h1 id="dayTitle">第 1 天过关！</h1>
+  <p id="daySummary"></p>
+  <div class="btnrow">
+    <button id="btnNextDay" class="btn" type="button">进入下一天</button>
+    <button id="btnAgain2" class="btn alt" type="button">再来一局</button>
+    <button type="button" class="btn yellow" onclick="glBackToLobby()">← 返回游戏大厅</button>
+  </div>
+</div>
+
+<div id="over" class="overlay hidden">
+  <div class="art" aria-hidden="true">
+    <img src="assets/farm/farmer.png" alt="">
+    <img class="mid" src="assets/farm/wheat-bin.png" alt="">
+    <img src="assets/farm/inspector.png" alt="">
+  </div>
+  <h1 id="overTitle">检查员来了！</h1>
+  <p id="overReason"></p>
+  <p id="finalScore">总分 0 · 最高 0</p>
+  <div class="btnrow">
+    <button id="btnAgain" class="btn" type="button">再来一局</button>
+    <button type="button" class="btn yellow" onclick="glBackToLobby()">← 返回游戏大厅</button>
+  </div>
+</div>
+
+<div style="display:none" aria-hidden="true">
+  <img id="imGrass" src="assets/farm/grass.png" alt="">
+  <img id="imSoil" src="assets/farm/soil.png" alt="">
+  <img id="imSoil2" src="assets/farm/soil2.png" alt="">
+  <img id="imSprout" src="assets/farm/sprout.png" alt="">
+  <img id="imGreen" src="assets/farm/green.png" alt="">
+  <img id="imWheat" src="assets/farm/wheat.png" alt="">
+  <img id="imWheat2" src="assets/farm/wheat2.png" alt="">
+  <img id="imWheatEar" src="assets/farm/wheat-ear.png" alt="">
+  <img id="imWheatBin" src="assets/farm/wheat-bin.png" alt="">
+  <img id="imHay" src="assets/farm/hay.png" alt="">
+  <img id="imCrate" src="assets/farm/crate.png" alt="">
+  <img id="imSack" src="assets/farm/sack.png" alt="">
+  <img id="imChurn" src="assets/farm/churn.png" alt="">
+  <img id="imBarn" src="assets/farm/barn.png" alt="">
+  <img id="imHatch" src="assets/farm/hatch.png" alt="">
+  <img id="imFarmer" src="assets/farm/farmer.png" alt="">
+  <img id="imInspector" src="assets/farm/inspector.png" alt="">
+</div>
+<div style="display:none" aria-hidden="true">
+  <audio id="sndHarvest" src="assets/audio/harvest.ogg" preload="auto"></audio>
+  <audio id="sndStash" src="assets/audio/stash.ogg" preload="auto"></audio>
+  <audio id="sndSeal" src="assets/audio/seal.ogg" preload="auto"></audio>
+  <audio id="sndPass" src="assets/audio/pass.ogg" preload="auto"></audio>
+  <audio id="sndFail" src="assets/audio/fail.ogg" preload="auto"></audio>
+  <audio id="sndClick" src="assets/audio/click.ogg" preload="auto"></audio>
+</div>
+
+<script>
+/* ============ 游戏逻辑（全部内联，禁止外部请求） ============
+ * 玩法：检查员到来前，割麦凑齐公粮 → 把余粮塞进暗格 → 封好活板门。
+ * 结构：3 天关卡（dayCfg 调难度），3x3 麦田（plots），粮仓面板（配额/暗格/余粮）。
+ * 最高分 key 约定：gl_wheat-cache_best
+ * =================================================== */
+(function () {
+  'use strict';
+
+  /* ---------- 基本常量 ---------- */
+  var BEST_KEY = 'gl_wheat-cache_best';
+  var TOTAL_DAYS = 3;
+  var W = 640, H = 720;
+  var PW = 192, PH = 152, GAPX = 10, GAPY = 10, FX = 22, FY = 226;
+  var HX = 326, HY = 86, HW = 104, HH = 82;
+  var HATCH_CX = HX + HW / 2, HATCH_CY = HY + HH / 2;
+
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var elDay = document.getElementById('day');
+  var elScore = document.getElementById('score');
+  var elBest = document.getElementById('best');
+  var elQuota = document.getElementById('quota');
+  var elChipQuota = document.getElementById('chipQuota');
+  var elSurplus = document.getElementById('surplus');
+  var elHidden = document.getElementById('hidden');
+  var elTime = document.getElementById('time');
+  var btnPause = document.getElementById('btnPause');
+  var btnMute = document.getElementById('btnMute');
+
+  /* ---------- 状态 ---------- */
+  var state = 'start';           // start | play | pause | daypass | fail | win
+  var day = 1, score = 0, best = 0;
+  var quota = 12, quotaFilled = 0, surplus = 0, hidden = 0;
+  var timeLeft = 30, growTime = 3.2, ripeTtl = 5.5, sealTime = 0.9;
+  var sealing = false, sealed = false, sealT = 0;
+  var plots = [], cursor = 4;
+  var floats = [], particles = [];
+  var muted = false;
+  var lastT = performance.now();
+
+  try {
+    var savedBest = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+    best = (savedBest > 0 && isFinite(savedBest)) ? savedBest : 0;
+  } catch (e) { best = 0; }
+
+  /* ---------- 资源引用（隐藏 img / audio 标签，本地相对路径） ---------- */
+  function $id(id) { return document.getElementById(id); }
+  var img = {
+    grass: $id('imGrass'), soil: $id('imSoil'), soil2: $id('imSoil2'),
+    sprout: $id('imSprout'), green: $id('imGreen'),
+    wheat: $id('imWheat'), wheat2: $id('imWheat2'), wheatEar: $id('imWheatEar'),
+    wheatBin: $id('imWheatBin'), hay: $id('imHay'), crate: $id('imCrate'),
+    sack: $id('imSack'), churn: $id('imChurn'), barn: $id('imBarn'), hatch: $id('imHatch'),
+    inspector: $id('imInspector')
+  };
+  var snd = {
+    harvest: $id('sndHarvest'), stash: $id('sndStash'), seal: $id('sndSeal'),
+    pass: $id('sndPass'), fail: $id('sndFail'), click: $id('sndClick')
+  };
+  var OVERLAYS = ['start', 'pause', 'dayOver', 'over'];
+
+  /* ---------- 小工具 ---------- */
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function plotX(c) { return FX + c * (PW + GAPX); }
+  function plotY(r) { return FY + r * (PH + GAPY); }
+
+  function roundRect(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function drawRectImg(im, cx, cy, w, h, rot, alpha) {
+    if (!im || !im.complete || !im.naturalWidth) return;
+    ctx.save();
+    ctx.globalAlpha = alpha == null ? 1 : alpha;
+    ctx.translate(cx, cy);
+    if (rot) ctx.rotate(rot);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(im, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+  function drawImg(im, cx, cy, size, rot, alpha) {
+    drawRectImg(im, cx, cy, size, size, rot, alpha);
+  }
+
+  function sfx(name) {
+    if (muted) return;
+    var a = snd[name];
+    if (!a) return;
+    try {
+      a.currentTime = 0;
+      var p = a.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+
+  /* ---------- 难度参数（节奏/难度都改这里） ---------- */
+  function dayCfg(d) {
+    return {
+      quota: 12 + 5 * (d - 1),          // 第 1/2/3 天公粮配额：12 / 17 / 22
+      time: Math.max(20, 30 - 1.5 * (d - 1)),
+      growTime: Math.max(1.9, 3.2 - 0.15 * (d - 1)),
+      ripeTtl: Math.max(2.6, 5.5 - 0.25 * (d - 1)),
+      sealTime: 0.9
+    };
+  }
+
+  /* ---------- HUD 与浮层 ---------- */
+  function updateHUD() {
+    elDay.textContent = String(day);
+    elScore.textContent = String(score);
+    elBest.textContent = String(best);
+    elQuota.textContent = quotaFilled + '/' + quota;
+    elSurplus.textContent = String(surplus);
+    elHidden.textContent = String(hidden);
+    elTime.textContent = String(Math.max(0, Math.ceil(timeLeft)));
+    if (elChipQuota) {
+      if (quotaFilled >= quota) elChipQuota.classList.add('full');
+      else elChipQuota.classList.remove('full');
+    }
+    if (btnPause) btnPause.textContent = state === 'pause' ? '继续' : '暂停';
+    if (btnMute) btnMute.textContent = muted ? '音效关' : '音效开';
+  }
+
+  function showOnly(id) {
+    for (var i = 0; i < OVERLAYS.length; i++) {
+      var n = document.getElementById(OVERLAYS[i]);
+      if (!n) continue;
+      if (OVERLAYS[i] === id) n.classList.remove('hidden');
+      else n.classList.add('hidden');
+    }
+  }
+
+  /* ---------- 流程 ---------- */
+  function startDay(d) {
+    var cfg = dayCfg(d);
+    day = d;
+    quota = cfg.quota; quotaFilled = 0; surplus = 0; hidden = 0;
+    timeLeft = cfg.time; growTime = cfg.growTime; ripeTtl = cfg.ripeTtl; sealTime = cfg.sealTime;
+    sealing = false; sealed = false; sealT = 0;
+    plots = [];
+    for (var i = 0; i < 9; i++) {
+      var g;
+      if (i === 0 || i === 2 || i === 4 || i === 6 || i === 8) g = 1;       // 开局 5 块熟麦
+      else if (i === 1 || i === 3 || i === 5) g = 0.6;                      // 3 块青麦
+      else g = 0.22;                                                        // 1 块嫩芽
+      plots.push({ grow: g, ripeAge: 0, pop: 0 });
+    }
+    cursor = 4;
+    floats = []; particles = [];
+    state = 'play';
+    showOnly(null);
+    lastT = performance.now();
+    updateHUD();
+  }
+
+  // 玩家主动开新局的唯一入口：清掉旧进度
+  function startNewRun() {
+    if (window.glProgress && typeof window.glProgress.clear === 'function') window.glProgress.clear();
+    score = 0;
+    sfx('click');
+    startDay(1);
+  }
+
+  function nextDay() {
+    if (state !== 'daypass') return;
+    sfx('click');
+    startDay(day + 1);
+  }
+
+  function addScore(n) { score += n; }
+
+  function addFloat(x, y, text, color, scale) {
+    floats.push({ x: x, y: y, text: text, color: color || '#fde68a', life: 0.95, max: 0.95, scale: scale || 1 });
+  }
+
+  function burst(x, y, color, n) {
+    var count = n || 12;
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 150;
+      particles.push({
+        x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 70,
+        life: 0.45 + Math.random() * 0.35, max: 0.8,
+        size: 3 + Math.random() * 4, color: color
+      });
+    }
+  }
+
+  /* ---------- 核心操作 ---------- */
+  function harvestPlot(i) {
+    if (state !== 'play') return;
+    var p = plots[i];
+    var cx = plotX(i % 3) + PW / 2, cy = plotY(Math.floor(i / 3)) + PH / 2;
+    if (!p || p.grow < 1) {
+      addFloat(cx, cy - 26, '还没熟', '#fcd34d', 0.9);
+      sfx('click');
+      return;
+    }
+    p.grow = 0; p.ripeAge = 0; p.pop = 1;
+    cursor = i;
+    if (quotaFilled < quota) {
+      quotaFilled += 1;
+      addScore(10);
+      addFloat(cx, cy - 30, '+10', '#fef08a');
+      if (quotaFilled >= quota) addFloat(cx, cy - 58, '公粮凑齐！', '#86efac', 1.15);
+    } else {
+      surplus += 1;
+      addScore(10);
+      addFloat(cx, cy - 30, '+10 余粮', '#fde68a');
+    }
+    burst(cx, cy, '#fbbf24', 14);
+    sfx('harvest');
+    updateHUD();
+  }
+
+  function stash() {
+    if (state !== 'play') return;
+    if (sealed || sealing) {
+      addFloat(HATCH_CX, HATCH_CY - 66, '暗格已封板', '#fca5a5', 0.9);
+      return;
+    }
+    if (surplus <= 0) {
+      if (quotaFilled < quota) addFloat(HATCH_CX, HATCH_CY - 66, '先凑齐公粮', '#fcd34d', 0.9);
+      else if (hidden === 0) addFloat(HATCH_CX, HATCH_CY - 66, '先收余粮', '#fcd34d', 0.9);
+      else addFloat(HATCH_CX, HATCH_CY - 66, '可封板', '#86efac', 0.9);
+      sfx('click');
+      return;
+    }
+    surplus -= 1; hidden += 1;
+    addScore(25);
+    addFloat(HATCH_CX, HATCH_CY - 50, '+25 藏好', '#86efac');
+    burst(HATCH_CX, HATCH_CY, '#86efac', 10);
+    sfx('stash');
+    updateHUD();
+  }
+
+  function startSeal() {
+    if (state !== 'play') return;
+    if (sealing || sealed) return;
+    if (quotaFilled < quota) {
+      addFloat(HATCH_CX, HATCH_CY - 66, '公粮还没凑齐', '#fca5a5', 0.9);
+      sfx('click');
+      return;
+    }
+    if (surplus > 0) {
+      addFloat(HATCH_CX, HATCH_CY - 66, '先把余粮藏进暗格', '#fca5a5', 0.9);
+      sfx('click');
+      return;
+    }
+    if (hidden < 1) {
+      addFloat(HATCH_CX, HATCH_CY - 66, '暗格里还没藏麦子', '#fca5a5', 0.9);
+      sfx('click');
+      return;
+    }
+    sealing = true; sealT = 0;
+    addFloat(HATCH_CX, HATCH_CY - 66, '封板中…', '#fde68a', 0.9);
+    sfx('seal');
+    updateHUD();
+  }
+
+  function moveCursor(dx, dy) {
+    if (state !== 'play') return;
+    var c = cursor % 3, r = Math.floor(cursor / 3);
+    c = clamp(c + dx, 0, 2); r = clamp(r + dy, 0, 2);
+    var n = r * 3 + c;
+    if (n !== cursor) { cursor = n; sfx('click'); }
+  }
+
+  function togglePause() {
+    if (state === 'play') {
+      state = 'pause';
+      showOnly('pause');
+      updateHUD();
+    } else if (state === 'pause') {
+      state = 'play';
+      showOnly(null);
+      lastT = performance.now();
+      updateHUD();
+    }
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    if (!muted) sfx('click');
+    updateHUD();
+  }
+
+  function clearSavedOnResult() {
+    // 结算页 snapshot 返回 false；主动存一次让运行时立刻清掉待续档
+    if (window.glProgress && typeof window.glProgress.save === 'function') {
+      try { window.glProgress.save(true); } catch (e) {}
+    }
+  }
+
+  function finishDay(pass) {
+    if (pass) {
+      var bonus = 100 * day + Math.max(0, Math.floor(timeLeft)) * 5;
+      score += bonus;
+      if (score > best) {
+        best = score;
+        try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {}
+      }
+      burst(HATCH_CX, HATCH_CY, '#86efac', 24);
+      if (day >= TOTAL_DAYS) {
+        state = 'win';
+        document.getElementById('overTitle').textContent = '三天丰收 · 通关！';
+        document.getElementById('overReason').textContent = '公粮交齐、暗格封好，检查员连着三天都没看出破绽。';
+        document.getElementById('finalScore').textContent = '总分 ' + score + ' · 最高 ' + best;
+        showOnly('over');
+        updateHUD();
+        clearSavedOnResult();
+        sfx('pass');
+        return;
+      }
+      state = 'daypass';
+      document.getElementById('dayTitle').textContent = '第 ' + day + ' 天过关！';
+      document.getElementById('daySummary').textContent = '公粮交齐，暗格封好。奖励 +' + bonus + ' 分（当前 ' + score + ' 分）';
+      showOnly('dayOver');
+      updateHUD();
+      clearSavedOnResult();
+      sfx('pass');
+      return;
+    }
+    state = 'fail';
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {}
+    }
+    var reason;
+    if (quotaFilled < quota) reason = '公粮还差 ' + (quota - quotaFilled) + ' 斤，检查员一眼就看出来了。';
+    else if (sealing) reason = '活板门才封到一半，检查员就进了院子。';
+    else if (surplus > 0) reason = '余粮还摆在明面上，没来得及塞进暗格。';
+    else if (hidden < 1) reason = '暗格里空空的，拿什么交差。';
+    else reason = '活板门还没封好，检查员已经掀开了它。';
+    document.getElementById('overTitle').textContent = '第 ' + day + ' 天 · 被检查员发现了';
+    document.getElementById('overReason').textContent = reason;
+    document.getElementById('finalScore').textContent = '总分 ' + score + ' · 最高 ' + best;
+    showOnly('over');
+    updateHUD();
+    clearSavedOnResult();
+    sfx('fail');
+  }
+
+  /* ---------- 每帧更新（仅进行中） ---------- */
+  function update(dt) {
+    timeLeft -= dt;
+    for (var i = 0; i < 9; i++) {
+      var p = plots[i];
+      p.pop = Math.max(0, p.pop - dt * 4);
+      if (p.grow < 1) {
+        p.grow = Math.min(1, p.grow + dt / growTime);
+        p.ripeAge = 0;
+      } else {
+        p.ripeAge += dt;
+        if (p.ripeAge >= ripeTtl) {
+          p.grow = 0.04; p.ripeAge = 0;
+          addFloat(plotX(i % 3) + PW / 2, plotY(Math.floor(i / 3)) + 34, '过熟落粒', '#fdba74', 0.8);
+        }
+      }
+    }
+    if (sealing) {
+      sealT += dt;
+      if (sealT >= sealTime) {
+        sealT = sealTime;
+        sealing = false;
+        sealed = true;
+        finishDay(true);
+        return;
+      }
+    }
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      updateHUD();
+      finishDay(false);
+      return;
+    }
+    for (var f = floats.length - 1; f >= 0; f--) {
+      var fl = floats[f];
+      fl.y -= 34 * dt; fl.life -= dt;
+      if (fl.life <= 0) floats.splice(f, 1);
+    }
+    for (var q = particles.length - 1; q >= 0; q--) {
+      var pt = particles[q];
+      pt.vy += 430 * dt;
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(q, 1);
+    }
+    updateHUD();
+  }
+
+  /* ---------- 绘制 ---------- */
+  function render(t) {
+    ctx.fillStyle = '#1b1207';
+    ctx.fillRect(0, 0, W, H);
+
+    /* 草地背景 */
+    var gy = 212;
+    ctx.save();
+    ctx.globalAlpha = 0.95;
+    for (var ty = gy; ty < H; ty += 32) {
+      for (var tx = 0; tx < W; tx += 32) drawImg(img.grass, tx + 16, ty + 16, 32);
+    }
+    ctx.restore();
+    var grad = ctx.createLinearGradient(0, gy, 0, H);
+    grad.addColorStop(0, 'rgba(251,146,60,0.18)');
+    grad.addColorStop(0.5, 'rgba(120,53,15,0.05)');
+    grad.addColorStop(1, 'rgba(30,15,5,0.30)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, gy, W, H - gy);
+
+    /* 粮仓面板 */
+    ctx.save();
+    roundRect(ctx, 20, 24, 600, 190, 14); ctx.clip();
+    ctx.fillStyle = '#3a170c'; ctx.fillRect(20, 24, 600, 190);
+    for (var by = 24; by < 214; by += 32) {
+      for (var bx = 20; bx < 620; bx += 32) drawImg(img.barn, bx + 16, by + 16, 32, 0, 0.92);
+    }
+    ctx.fillStyle = 'rgba(26,10,4,0.56)'; ctx.fillRect(20, 24, 600, 190);
+    ctx.restore();
+    roundRect(ctx, 20, 24, 600, 190, 14);
+    ctx.strokeStyle = 'rgba(253,230,138,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+
+    /* 公粮配额区 */
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 18px "Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.fillText('公粮配额', 36, 58);
+    ctx.fillStyle = quotaFilled >= quota ? '#86efac' : '#fde68a';
+    ctx.font = 'bold 16px "Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.fillText(quotaFilled + ' / ' + quota + (quotaFilled >= quota ? ' 已凑齐' : ''), 128, 58);
+    roundRect(ctx, 36, 68, 246, 22, 8);
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+    var qr = quota > 0 ? Math.min(1, quotaFilled / quota) : 0;
+    if (qr > 0) {
+      roundRect(ctx, 36, 68, Math.max(12, 246 * qr), 22, 8);
+      ctx.fillStyle = quotaFilled >= quota ? '#4ade80' : '#fbbf24'; ctx.fill();
+    }
+    roundRect(ctx, 36, 68, 246, 22, 8);
+    ctx.strokeStyle = 'rgba(253,230,138,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+    drawImg(img.wheatBin, 70, 142, 62);
+    drawImg(img.crate, 136, 148, 54);
+    drawImg(img.sack, 196, 148, 54);
+    drawImg(img.churn, 250, 150, 48);
+
+    /* 暗格区 */
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 18px "Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.fillText('暗格', 322, 58);
+    ctx.font = 'bold 15px "Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.fillStyle = hidden > 0 ? '#86efac' : '#f8d7a0';
+    ctx.fillText('已藏 ' + hidden + ' 斤', 366, 58);
+    roundRect(ctx, HX, HY, HW, HH, 8);
+    ctx.fillStyle = '#150c06'; ctx.fill();
+    ctx.strokeStyle = 'rgba(253,230,138,0.5)'; ctx.lineWidth = 2; ctx.stroke();
+    if (!sealed && hidden > 0) {
+      var showN = Math.min(5, hidden);
+      for (var w = 0; w < showN; w++) {
+        var wx = showN === 1 ? HX + HW / 2 : HX + 18 + w * ((HW - 36) / (showN - 1));
+        var wob = Math.sin(t * 2.4 + w) * 2;
+        drawImg(img.wheatEar, wx, HY + HH - 22 + wob, 38, 0, 0.95);
+      }
+    }
+    var lidK = sealed ? 1 : (sealing ? clamp(sealT / sealTime, 0, 1) : 0);
+    var lidE = lidK * lidK * (3 - 2 * lidK);
+    var lidX = HATCH_CX + (1 - lidE) * (HW / 2 - 10);
+    var lidY = HATCH_CY + (1 - lidE) * (HH / 2 + 2);
+    var lidW = 112 - (1 - lidE) * 48;
+    var lidH = 88 - (1 - lidE) * 38;
+    var lidR = (1 - lidE) * 0.42;
+    drawRectImg(img.hatch, lidX, lidY, lidW, lidH, lidR, sealed ? 1 : 0.96);
+    if (sealed) {
+      roundRect(ctx, HX - 3, HY - 3, HW + 6, HH + 6, 9);
+      ctx.strokeStyle = 'rgba(134,239,172,0.9)'; ctx.lineWidth = 3; ctx.stroke();
+    }
+    if (sealing) {
+      roundRect(ctx, HX, HY + HH + 8, HW, 8, 4);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+      roundRect(ctx, HX, HY + HH + 8, Math.max(6, HW * lidK), 8, 4);
+      ctx.fillStyle = '#fbbf24'; ctx.fill();
+    }
+    ctx.font = 'bold 13px "Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center';
+    var hHint = '', hCol = '#f8d7a0';
+    if (sealed) { hHint = '✓ 已封板 · 安全'; hCol = '#86efac'; }
+    else if (sealing) { hHint = '封板中…'; hCol = '#fde68a'; }
+    else if (surplus > 0) { hHint = '点暗格藏余粮'; hCol = '#fde68a'; }
+    else if (quotaFilled >= quota && hidden >= 1) { hHint = '可封板（点此或按 F）'; hCol = '#86efac'; }
+    else if (quotaFilled >= quota) { hHint = '再收点余粮藏进来'; hCol = '#f8d7a0'; }
+    else { hHint = '先凑齐公粮'; hCol = '#f8d7a0'; }
+    ctx.fillStyle = hCol;
+    ctx.fillText(hHint, HATCH_CX, 202);
+    ctx.textAlign = 'left';
+
+    /* 余粮区 */
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = 'bold 18px "Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.fillText('余粮', 486, 58);
+    ctx.fillStyle = surplus > 0 ? '#fde68a' : '#f8d7a0';
+    ctx.font = 'bold 15px "Segoe UI","Microsoft YaHei",sans-serif';
+    ctx.fillText(surplus + ' 斤', 530, 58);
+    drawImg(img.sack, 506, 128, 66);
+    drawImg(img.crate, 566, 122, 52);
+    drawImg(img.hay, 566, 166, 46);
+    drawImg(img.churn, 484, 170, 42);
+    if (quotaFilled >= quota && surplus > 0 && !sealed && !sealing) {
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 13px "Segoe UI","Microsoft YaHei",sans-serif';
+      ctx.fillText('明面上的余粮！', 478, 80);
+    }
+
+    /* 检查员 */
+    var inspShake = (state === 'play' && timeLeft <= 6) ? Math.sin(t * 22) * 2 : 0;
+    drawImg(img.inspector, 600 + inspShake, 44, 46);
+    if (state === 'play' && timeLeft <= 6) {
+      ctx.beginPath();
+      ctx.arc(600, 44, 27, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(248,113,113,' + (0.55 + 0.35 * Math.sin(t * 10)) + ')';
+      ctx.lineWidth = 3; ctx.stroke();
+    }
+
+    /* 3x3 麦田 */
+    for (var i = 0; i < 9; i++) {
+      var px = plotX(i % 3), py = plotY(Math.floor(i / 3));
+      var p = plots[i];
+      ctx.save();
+      roundRect(ctx, px, py, PW, PH, 12); ctx.clip();
+      for (var sy = 0; sy < PH; sy += 38) {
+        for (var sx = 0; sx < PW; sx += 38) {
+          var st = ((Math.floor(sx / 38) + Math.floor(sy / 38) + i) % 2 === 0) ? img.soil : img.soil2;
+          drawRectImg(st, px + sx + 19, py + sy + 19, 38, 38, 0, 1);
+        }
+      }
+      ctx.fillStyle = 'rgba(40,20,8,0.10)'; ctx.fillRect(px, py, PW, PH);
+      var cx = px + PW / 2, cy = py + PH / 2 + 4;
+      if (p && plots.length === 9) {
+        if (p.grow >= 1) {
+          var ripeScale = 1 + 0.035 * Math.sin(t * 5 + i);
+          var wobble2 = Math.sin(t * 2.2 + i * 1.3) * 0.035;
+          var glm = ctx.createRadialGradient(cx, cy, 6, cx, cy, 72);
+          glm.addColorStop(0, 'rgba(253,224,71,0.34)');
+          glm.addColorStop(1, 'rgba(253,224,71,0)');
+          ctx.fillStyle = glm; ctx.fillRect(px, py, PW, PH);
+          drawImg((i % 2 === 0) ? img.wheat : img.wheat2, cx, cy - 4, 94 * ripeScale, wobble2, 1);
+          var leftRatio = clamp(1 - p.ripeAge / ripeTtl, 0, 1);
+          roundRect(ctx, px + 36, py + PH - 22, PW - 72, 7, 3);
+          ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.fill();
+          if (leftRatio > 0) {
+            roundRect(ctx, px + 36, py + PH - 22, Math.max(4, (PW - 72) * leftRatio), 7, 3);
+            ctx.fillStyle = leftRatio < 0.35 ? '#f87171' : '#fbbf24'; ctx.fill();
+          }
+        } else if (p.grow >= 0.62) {
+          drawImg(img.green, cx, cy + 2, 66, Math.sin(t * 2.0 + i * 1.1) * 0.03, 1);
+        } else if (p.grow >= 0.3) {
+          drawImg(img.sprout, cx, cy + 10, 44, Math.sin(t * 2.1 + i * 0.9) * 0.04, 1);
+        }
+        if (p.pop > 0) {
+          ctx.fillStyle = 'rgba(255,244,200,' + (0.35 * p.pop) + ')';
+          roundRect(ctx, px, py, PW, PH, 12); ctx.fill();
+        }
+      }
+      ctx.restore();
+      roundRect(ctx, px, py, PW, PH, 12);
+      ctx.strokeStyle = 'rgba(253,230,138,0.22)'; ctx.lineWidth = 2; ctx.stroke();
+      if (state === 'play' && i === cursor) {
+        roundRect(ctx, px - 3, py - 3, PW + 6, PH + 6, 14);
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(px + 18, py + 18, 12, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(15,23,42,0.55)'; ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 13px "Segoe UI","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(i + 1), px + 18, py + 19);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+
+    /* 粒子与飘字 */
+    for (var k = 0; k < particles.length; k++) {
+      var pa = particles[k];
+      ctx.globalAlpha = clamp(pa.life / pa.max, 0, 1);
+      ctx.fillStyle = pa.color || '#fbbf24';
+      ctx.fillRect(pa.x - pa.size / 2, pa.y - pa.size / 2, pa.size, pa.size);
+    }
+    ctx.globalAlpha = 1;
+    for (var f = 0; f < floats.length; f++) {
+      var fo = floats[f];
+      ctx.globalAlpha = clamp(fo.life / 0.35, 0, 1);
+      ctx.font = 'bold ' + Math.round(19 * fo.scale) + 'px "Segoe UI","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,10,4,0.75)';
+      ctx.strokeText(fo.text, fo.x, fo.y);
+      ctx.fillStyle = fo.color;
+      ctx.fillText(fo.text, fo.x, fo.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
+  /* ---------- 主循环 ---------- */
+  function frame(now) {
+    var dt = Math.min((now - lastT) / 1000, 0.05);
+    if (dt < 0 || !isFinite(dt)) dt = 0;
+    lastT = now;
+    if (state === 'play') update(dt);
+    render(now / 1000);
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- 自适应尺寸 ---------- */
+  function applyCanvasBacking() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var bw = Math.round(W * dpr), bh = Math.round(H * dpr);
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+  }
+  function fit() {
+    applyCanvasBacking();
+    var top = document.getElementById('top');
+    var topH = top ? top.offsetHeight : 96;
+    var availW = Math.max(200, window.innerWidth - 16);
+    var availH = Math.max(200, window.innerHeight - topH - 14);
+    var s = Math.min(availW / W, availH / H);
+    cv.style.width = Math.floor(W * s) + 'px';
+    cv.style.height = Math.floor(H * s) + 'px';
+  }
+  window.addEventListener('resize', fit);
+
+  /* ---------- 输入 ---------- */
+  document.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'p' || k === 'P' || k === 'Escape') {
+      if (state === 'play' || state === 'pause') { togglePause(); e.preventDefault(); }
+      return;
+    }
+    if (k === 'm' || k === 'M') { toggleMute(); return; }
+    if (state === 'start') {
+      if (k === ' ' || k === 'Enter') { startNewRun(); e.preventDefault(); }
+      return;
+    }
+    if (state === 'daypass') {
+      if (k === ' ' || k === 'Enter') { nextDay(); e.preventDefault(); }
+      return;
+    }
+    if (state === 'fail' || state === 'win') {
+      if (k === ' ' || k === 'Enter' || k === 'r' || k === 'R') { startNewRun(); e.preventDefault(); }
+      return;
+    }
+    if (state === 'pause') {
+      if (k === ' ' || k === 'Enter' || k === 'r' || k === 'R') { togglePause(); e.preventDefault(); }
+      return;
+    }
+    if (state !== 'play') return;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') { moveCursor(0, -1); e.preventDefault(); }
+    else if (k === 'ArrowDown' || k === 's' || k === 'S') { moveCursor(0, 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { moveCursor(-1, 0); e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { moveCursor(1, 0); e.preventDefault(); }
+    else if (k === ' ' || k === 'Enter') { harvestPlot(cursor); e.preventDefault(); }
+    else if (k === 'h' || k === 'H') { stash(); e.preventDefault(); }
+    else if (k === 'f' || k === 'F') { startSeal(); e.preventDefault(); }
+    else if (k === 'r' || k === 'R') { startNewRun(); e.preventDefault(); }
+    else if (k >= '1' && k <= '9') { cursor = (+k) - 1; harvestPlot(cursor); e.preventDefault(); }
+  });
+
+  cv.addEventListener('pointerdown', function (e) {
+    if (state !== 'play') return;
+    e.preventDefault();
+    var rect = cv.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var x = (e.clientX - rect.left) / rect.width * W;
+    var y = (e.clientY - rect.top) / rect.height * H;
+    if (x >= 310 && x <= 458 && y >= 44 && y <= 210) {
+      if (surplus > 0) stash();
+      else if (!sealing && !sealed && quotaFilled >= quota && hidden >= 1) startSeal();
+      else stash();
+      return;
+    }
+    for (var i = 0; i < 9; i++) {
+      var px = plotX(i % 3), py = plotY(Math.floor(i / 3));
+      if (x >= px && x <= px + PW && y >= py && y <= py + PH) {
+        cursor = i;
+        harvestPlot(i);
+        return;
+      }
+    }
+  });
+
+  function on(id, fn) {
+    var n = document.getElementById(id);
+    if (n) n.addEventListener('click', fn);
+  }
+  on('btnStart', startNewRun);
+  on('btnAgain', startNewRun);
+  on('btnAgain2', startNewRun);
+  on('btnNextDay', nextDay);
+  on('btnRestart', startNewRun);
+  on('btnSeal', startSeal);
+  on('btnPause', togglePause);
+  on('btnResume', togglePause);
+  on('btnMute', toggleMute);
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' && state === 'play') togglePause();
+  });
+  window.addEventListener('blur', function () {
+    if (state === 'play') togglePause();
+  });
+
+  /* ---------- gl-progress 存档适配 ---------- */
+  (function () {
+    if (!window.glProgress) return;
+    window.glProgress.bind({
+      snapshot: function () {
+        if (state === 'start') return null;                       // 开始页：保住待续档
+        if (state === 'daypass' || state === 'fail' || state === 'win') return false; // 结算页：清档
+        if (state !== 'play' && state !== 'pause') return null;
+        var ps = [];
+        for (var i = 0; i < 9; i++) {
+          ps.push([Math.round(plots[i].grow * 1000), Math.round(plots[i].ripeAge * 100)]);
+        }
+        return {
+          v: 1, day: day, score: score, quota: quota, quotaFilled: quotaFilled,
+          surplus: surplus, hidden: hidden, timeLeft: Math.round(timeLeft * 100) / 100,
+          sealing: sealing, sealT: Math.round(sealT * 100) / 100, sealed: sealed,
+          cursor: cursor, plots: ps
+        };
+      },
+      restore: function (d) {
+        if (!d || typeof d !== 'object' || d.v !== 1) return;
+        var dd = d.day | 0;
+        if (dd < 1 || dd > TOTAL_DAYS) return;
+        var cfg = dayCfg(dd);
+        var sc = d.score | 0, qf = d.quotaFilled | 0, su = d.surplus | 0, hi = d.hidden | 0;
+        if (sc < 0 || qf < 0 || qf > cfg.quota || su < 0 || hi < 0) return;
+        if (typeof d.timeLeft !== 'number' || !isFinite(d.timeLeft) || d.timeLeft <= 0) return;
+        if (!Array.isArray(d.plots) || d.plots.length !== 9) return;
+        var restored = [];
+        for (var i = 0; i < 9; i++) {
+          var pr = d.plots[i];
+          if (!Array.isArray(pr) || pr.length < 2) return;
+          var g = clamp((pr[0] | 0) / 1000, 0, 1);
+          var ra = clamp((pr[1] | 0) / 100, 0, cfg.ripeTtl);
+          restored.push({ grow: g, ripeAge: ra, pop: 0 });
+        }
+        day = dd;
+        score = sc;
+        quota = cfg.quota; quotaFilled = qf; surplus = su; hidden = hi;
+        timeLeft = Math.min(cfg.time, d.timeLeft);
+        growTime = cfg.growTime; ripeTtl = cfg.ripeTtl; sealTime = cfg.sealTime;
+        sealing = !!d.sealing; sealed = !!d.sealed;
+        sealT = sealing ? clamp(+d.sealT || 0, 0, sealTime) : 0;
+        cursor = (typeof d.cursor === 'number' && d.cursor >= 0 && d.cursor <= 8) ? (d.cursor | 0) : 4;
+        plots = restored;
+        floats = []; particles = [];
+        state = 'play';
+        showOnly(null);
+        lastT = performance.now();
+        updateHUD();
+      },
+      summary: function () {
+        return '第' + day + '天 · ' + score + '分';
+      }
+    });
+  })();
+
+  /* ---------- 启动 ---------- */
+  fit();
+  updateHUD();
+  requestAnimationFrame(frame);
+})();
+</script>
+<!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->
+<a id="gl-back-lobby" href="../" title="返回游戏大厅" aria-label="返回游戏大厅" style="position:fixed;top:8px;left:8px;z-index:2147483000;display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(15,23,42,.72);color:#fff;font:600 12px/1.4 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);text-decoration:none;white-space:nowrap;cursor:pointer">← 返回游戏大厅</a>
+<script>
+/* gl-back-lobby:v1 —— 返回游戏大厅统一出口。
+   宿主是游戏大厅窗口（iframe）或离线游戏盒时交给宿主关闭游戏；
+   独立页面（站点 / 静态大厅）则回到大厅所在目录。
+   静态大厅用 ?from=lobby 进游戏时，大厅首页在 games/ 的上一级，故走 ../../。 */
+(function () {
+  function lobbyTarget() {
+    try {
+      if (/[?&]from=lobby/.test(location.search || '')) return '../../';
+    } catch (e) {}
+    return '../';
+  }
+  function backToLobby() {
+    try {
+      var w = window.parent;
+      if (w && w !== window) {
+        var fn = null;
+        try {
+          if (typeof w.closeGame === 'function') fn = 'closeGame';
+          else if (typeof w.backToMenu === 'function') fn = 'backToMenu';
+          else if (typeof w.backToLobby === 'function') fn = 'backToLobby';
+        } catch (e) {}
+        if (fn) {
+          try { w[fn](); return; } catch (e2) {}
+        }
+        try { w.postMessage({ type: 'gl:back-to-lobby' }, '*'); } catch (e3) {}
+        setTimeout(function () { location.href = lobbyTarget(); }, 400);
+        return;
+      }
+    } catch (e) {}
+    location.href = lobbyTarget();
+  }
+  var el = document.getElementById('gl-back-lobby');
+  if (el) el.addEventListener('click', function (e) { e.preventDefault(); backToLobby(); });
+  window.glBackToLobby = backToLobby;
+})();
+</script>
+<!-- /gl-back-lobby:v1 -->
+</body>
+</html>
