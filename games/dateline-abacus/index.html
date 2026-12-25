@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<!--
+  日界线算盘（dateline-abacus）—— 每日同题双维平衡消除逻辑算术谜题，全部代码原创，零外链，断网可玩。
+  玩法机制：拨消多余算珠或锁定必留算珠，使每行每列保留珠值之和恰好等于边缘目标，错拨 3 次即算盘失衡失败。
+  素材清单（均为 CC0，本地相对路径引用）：
+  - Kenney Boardgame Pack（assets/abacus/bead-*.png, assets/audio/bead-elim.ogg, assets/audio/bead-lock.ogg）— 作者 Kenney，许可 CC0
+  - Kenney Fantasy UI Borders（assets/ui/frame-border.png, assets/ui/divider.png）— 作者 Kenney，许可 CC0
+  - Kenney UI Pack（assets/ui/btn-*.png, assets/ui/star-*.png）— 作者 Kenney，许可 CC0
+  - Kenney Game Icons（assets/ui/icon-*.png）— 作者 Kenney，许可 CC0
+  - Kenney Interface Sounds（assets/audio/balance.ogg, assets/audio/mistake.ogg, assets/audio/clear.ogg, assets/audio/click.ogg）— 作者 Kenney，许可 CC0
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>日界线算盘 · 每日同题双维平衡算术解谜</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden}
+  body{
+    background:
+      radial-gradient(880px 520px at 80% -10%,rgba(217,119,6,.24),transparent 62%),
+      radial-gradient(760px 460px at 10% 108%,rgba(14,116,144,.28),transparent 64%),
+      linear-gradient(168deg,#140d08,#22150c 52%,#0f1722);
+    color:#fef3c7;
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;flex-direction:column;
+  }
+  #top{padding:46px 10px 4px;flex:none}
+  #hud{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 7px;
+    max-width:760px;margin:0 auto;padding:6px 8px;
+    background:rgba(30,19,11,.84);
+    border:1px solid rgba(245,198,108,.36);
+    border-radius:14px;
+    box-shadow:0 6px 18px rgba(0,0,0,.38);
+  }
+  .chip{
+    display:inline-flex;align-items:center;gap:4px;
+    font-size:13px;font-weight:600;color:#fcd34d;
+    background:rgba(0,0,0,.28);border:1px solid rgba(251,191,36,.16);
+    border-radius:999px;padding:4px 9px;white-space:nowrap;
+  }
+  .chip b{color:#fffbeb;font-size:14px}
+  .chip.ok b{color:#6ee7b7}
+  .lives-wrap{display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
+  .life-dot{width:16px;height:16px;object-fit:contain;transition:opacity .2s,transform .2s}
+  .life-dot.lost{opacity:.22;filter:grayscale(1);transform:scale(.82)}
+  .hbtn{
+    display:inline-flex;align-items:center;justify-content:center;gap:4px;
+    min-height:44px;min-width:44px;padding:0 11px;border:0;border-radius:10px;
+    background:url("assets/ui/btn-blue.png") center/100% 100% no-repeat;
+    color:#fff;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;
+    text-shadow:0 1px 2px rgba(0,0,0,.6);touch-action:manipulation;white-space:nowrap;
+  }
+  .hbtn img{width:17px;height:17px;object-fit:contain;pointer-events:none}
+  .hbtn.gold{background-image:url("assets/ui/btn-gold.png");color:#1f1306;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+  .hbtn.green{background-image:url("assets/ui/btn-green.png")}
+  .hbtn.red{background-image:url("assets/ui/btn-red.png")}
+  .hbtn:active{transform:translateY(1px)}
+  #ribbon{
+    max-width:760px;margin:4px auto 0;padding:3px 12px;text-align:center;
+    font-size:12.5px;color:#fde68a;min-height:22px;line-height:1.35;
+    text-shadow:0 1px 2px rgba(0,0,0,.5);
+  }
+  #wrap{
+    flex:1 1 auto;min-height:0;
+    display:flex;align-items:center;justify-content:center;
+    padding:2px 8px 4px;
+  }
+  canvas{
+    display:block;border-radius:14px;background:#1c120a;touch-action:none;
+    box-shadow:0 12px 30px rgba(0,0,0,.55),0 0 0 1px rgba(245,198,108,.3);
+  }
+  #controls{
+    flex:none;display:flex;align-items:center;justify-content:center;gap:8px;
+    padding:4px 10px 10px;flex-wrap:wrap;
+  }
+  .toolbtn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    min-height:46px;min-width:112px;padding:0 16px;border:0;border-radius:12px;
+    background:url("assets/ui/btn-blue.png") center/100% 100% no-repeat;
+    color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;
+    text-shadow:0 1px 2px rgba(0,0,0,.6);touch-action:manipulation;white-space:nowrap;
+    opacity:.76;transition:transform .12s,opacity .15s,box-shadow .15s;
+  }
+  .toolbtn img{width:20px;height:20px;object-fit:contain;pointer-events:none}
+  .toolbtn.elim{background-image:url("assets/ui/btn-red.png")}
+  .toolbtn.keep{background-image:url("assets/ui/btn-green.png")}
+  .toolbtn.hint{background-image:url("assets/ui/btn-gold.png");color:#1f1306;text-shadow:0 1px 0 rgba(255,255,255,.35);opacity:1}
+  .toolbtn.active{opacity:1;box-shadow:0 0 0 2px #fef08a,0 6px 14px rgba(0,0,0,.45);transform:translateY(-1px)}
+  .toolbtn:active{transform:translateY(1px)}
+  .overlay{
+    position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:11px;padding:56px 18px 22px;
+    background:rgba(12,8,5,.86);text-align:center;overflow-y:auto;
+    backdrop-filter:blur(4px);
+  }
+  .panel{
+    width:min(520px,100%);padding:20px 18px 18px;border-radius:18px;
+    background:linear-gradient(175deg,rgba(43,27,15,.96),rgba(20,16,20,.96));
+    border:2px solid rgba(245,198,108,.45);
+    box-shadow:0 16px 40px rgba(0,0,0,.6);
+    display:flex;flex-direction:column;align-items:center;gap:10px;
+  }
+  .overlay h1{margin:0;font-size:clamp(24px,6.5vw,34px);color:#fef3c7;letter-spacing:.04em;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+  .overlay p{margin:0;max-width:460px;font-size:14.5px;line-height:1.65;color:#fde68a}
+  .overlay p.small{font-size:12.5px;color:#e7c98f;line-height:1.6}
+  .art{display:flex;align-items:center;justify-content:center;gap:12px}
+  .art img{width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 5px 8px rgba(0,0,0,.45))}
+  .art img.mid{width:64px;height:64px}
+  .divider-img{width:min(240px,72%);height:14px;object-fit:contain;opacity:.75}
+  .stars{display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0}
+  .stars img{width:34px;height:34px;object-fit:contain}
+  .daily-badge{
+    display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;
+    background:rgba(217,119,6,.22);border:1px solid rgba(251,191,36,.42);
+    color:#fef08a;font-size:12.5px;font-weight:700;
+  }
+  .btnrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;width:100%}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    min-height:48px;min-width:136px;max-width:100%;padding:0 20px;border:0;border-radius:12px;
+    background:url("assets/ui/btn-green.png") center/100% 100% no-repeat;
+    color:#fff;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;
+    text-shadow:0 1px 3px rgba(0,0,0,.55);touch-action:manipulation;
+  }
+  .btn.blue{background-image:url("assets/ui/btn-blue.png")}
+  .btn.gold{background-image:url("assets/ui/btn-gold.png");color:#1f1306;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+  .btn.red{background-image:url("assets/ui/btn-red.png")}
+  .btn:active{transform:translateY(1px)}
+  .hidden{display:none!important}
+  @media (max-width:420px){
+    #top{padding:44px 6px 2px}
+    #hud{gap:4px 5px;padding:5px 6px}
+    .chip{font-size:11.5px;padding:3px 7px}
+    .chip b{font-size:12.5px}
+    .hbtn{min-height:40px;min-width:40px;font-size:12px;padding:0 8px}
+    .hbtn img{width:15px;height:15px}
+    #ribbon{font-size:11.5px;padding:2px 8px}
+    #controls{gap:6px;padding:3px 6px 8px}
+    .toolbtn{min-height:44px;min-width:96px;padding:0 11px;font-size:13.5px}
+    .toolbtn img{width:17px;height:17px}
+    .panel{padding:16px 14px}
+    .btn{min-width:120px;font-size:15px;padding:0 14px}
+  }
+  @media (max-height:500px){
+    #top{padding:40px 8px 2px}
+    #ribbon{display:none}
+    #controls{padding:2px 8px 5px}
+    .toolbtn{min-height:40px;font-size:13px}
+    .art{display:none}
+    .overlay{padding-top:42px}
+  }
+</style>
+<!-- gl-progress:v1 进度存档统一出口（勿删本段） -->
+<script>/* gl-progress:v1 游戏 id（注入时写入） */window.__GL_GAME_ID="dateline-abacus";</script>
+<script>
+/* gl-progress:v1 —— 子游戏进度存档，大厅 / 站点 / 离线盒通用。
+   游戏侧只需注册一个存档点：
+     glProgress.bind({
+       snapshot: function(){ return {...} | null | false },   // 当前可续状态；null/false = 无可续内容
+       restore:  function(d){ ... },                          // 用 d 还原并重绘
+       summary:  function(){ return '第 3 关 · 320 分' }       // 大厅卡片与「继续」条显示的摘要
+     });
+   运行时负责：定时/离开页面自动存档、下次打开提示「继续上次进度」、?resume=1 时自动还原。 */
+(function () {
+  'use strict';
+  if (window.glProgress && window.glProgress.__ready) { return; }
+  var V = 1;
+  var GID = window.__GL_GAME_ID || (function () {
+    var m = /\/games\/([^\/]+)\//.exec(location.pathname || '');
+    return m ? m[1] : 'unknown';
+  })();
+  var KEY = 'gl_progress_' + GID;
+  var adapter = null, chip = null, lastSave = 0, bound = false;
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function write(rec) { try { localStorage.setItem(KEY, JSON.stringify(rec)); return true; } catch (e) { return false; } }
+  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function summary() {
+    if (!adapter || typeof adapter.summary !== 'function') return '';
+    try { return String(adapter.summary() || ''); } catch (e) { return ''; }
+  }
+  function snapshot() {
+    if (!adapter || typeof adapter.snapshot !== 'function') return null;
+    try { return adapter.snapshot(); } catch (e) { return null; }
+  }
+  function save(quiet) {
+    if (!adapter) return null;
+    var d = snapshot();
+    if (d === false) { drop(); return null; }
+    if (d === null || d === undefined) return null;
+    var rec = { v: V, t: Date.now(), gid: GID, s: summary(), d: d };
+    if (!write(rec)) return null;
+    lastSave = Date.now();
+    if (quiet !== true) toast('进度已保存，回来可继续');
+    return rec;
+  }
+  function apply(rec) {
+    if (!rec || !adapter || typeof adapter.restore !== 'function') return false;
+    try { adapter.restore(rec.d); } catch (e) { return false; }
+    hideChip();
+    return true;
+  }
+  function toast(msg) {
+    try {
+      var el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:2147483000;' +
+        'padding:7px 14px;border-radius:999px;background:rgba(15,23,42,.9);color:#f8fafc;' +
+        'font:600 12px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(function () { try { el.remove(); } catch (e) {} }, 1800);
+    } catch (e) {}
+  }
+  function hideChip() { if (chip) { try { chip.remove(); } catch (e) {} chip = null; } }
+  function showChip(rec) {
+    if (chip || !document.body) return;
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:2147483001;' +
+      'display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);padding:7px 8px 7px 14px;' +
+      'border-radius:999px;background:rgba(15,23,42,.9);color:#f1f5f9;' +
+      'font:600 13px/1.3 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,.4);backdrop-filter:blur(8px);white-space:nowrap';
+    var txt = document.createElement('span');
+    txt.textContent = '发现上次进度' + (rec.s ? '：' + rec.s : '');
+    var go = document.createElement('button');
+    go.type = 'button'; go.textContent = '继续';
+    go.style.cssText = 'border:0;border-radius:999px;padding:6px 14px;background:#38bdf8;color:#082f49;' +
+      'font:inherit;cursor:pointer';
+    var no = document.createElement('button');
+    no.type = 'button'; no.textContent = '✕'; no.setAttribute('aria-label', '忽略上次进度');
+    no.style.cssText = 'border:0;background:transparent;color:#94a3b8;font:inherit;cursor:pointer;padding:2px 8px';
+    go.onclick = function () { apply(rec); };
+    no.onclick = function () { hideChip(); };
+    bar.appendChild(txt); bar.appendChild(go); bar.appendChild(no);
+    document.body.appendChild(bar);
+    chip = bar;
+  }
+  function bind(a) {
+    if (!a || typeof a !== 'object') return;
+    adapter = a;
+    bound = true;
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () { if (document.visibilityState !== 'hidden') save(true); }, 20000);
+    var rec = read();
+    if (!rec) return;
+    var resume = /[?&]resume=1/.test(location.search || '');
+    if (resume) { setTimeout(function () { apply(rec); }, 0); return; }
+    if (document.body) showChip(rec); else document.addEventListener('DOMContentLoaded', function () { showChip(rec); });
+  }
+  var timer = null;
+  window.glProgress = {
+    __ready: true, id: GID, key: KEY,
+    bind: bind, save: save, clear: drop, record: read, has: function () { return !!read(); },
+    summary: summary
+  };
+  function flush() { if (bound) save(true); }
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('message', function (e) { if (e && e.data && e.data.type === 'gl:save-progress') flush(); });
+})();
+</script>
+<!-- /gl-progress:v1 -->
+</head>
+<body>
+<div id="top">
+  <div id="hud">
+    <span class="chip" id="chipStage">每日 <b id="stageLabel">1/3</b></span>
+    <span class="chip">分数 <b id="score">0</b></span>
+    <span class="chip">最高 <b id="best">0</b></span>
+    <span class="chip">连击 <b id="combo">x1</b></span>
+    <span class="chip">容错
+      <span class="lives-wrap" id="livesWrap" aria-label="剩余容错">
+        <img class="life-dot" src="assets/abacus/bead-err.png" alt="">
+        <img class="life-dot" src="assets/abacus/bead-err.png" alt="">
+        <img class="life-dot" src="assets/abacus/bead-err.png" alt="">
+      </span>
+    </span>
+    <button id="btnPause" class="hbtn" type="button" title="暂停或继续 (P/Esc)">
+      <img src="assets/ui/icon-pause.png" alt=""><span>暂停</span>
+    </button>
+    <button id="btnMute" class="hbtn" type="button" title="切换音效">
+      <img id="iconMute" src="assets/ui/icon-sound-on.png" alt=""><span id="txtMute">音效</span>
+    </button>
+    <button id="btnRestart" class="hbtn gold" type="button" title="重开本局 (R)">
+      <img src="assets/ui/icon-restart.png" alt=""><span>重开</span>
+    </button>
+  </div>
+  <div id="ribbon">拨消多余算珠，让每行每列保留珠值之和等于边缘目标</div>
+</div>
+
+<div id="wrap"><canvas id="cv" width="640" height="640"></canvas></div>
+
+<div id="controls">
+  <button id="btnModeElim" class="toolbtn elim active" type="button" title="拨消模式 (M切换 / X拨消)">
+    <img src="assets/ui/icon-elim.png" alt=""><span>拨消珠</span>
+  </button>
+  <button id="btnModeKeep" class="toolbtn keep" type="button" title="定珠模式 (M切换 / Z定珠)">
+    <img src="assets/ui/icon-lock.png" alt=""><span>定留珠</span>
+  </button>
+  <button id="btnHint" class="toolbtn hint" type="button" title="逻辑提示 (H)">
+    <img src="assets/ui/icon-hint.png" alt=""><span>提示 (<b id="hintCount">2</b>)</span>
+  </button>
+</div>
+
+<div id="start" class="overlay">
+  <div class="panel">
+    <div class="art" aria-hidden="true">
+      <img src="assets/abacus/bead-active.png" alt="">
+      <img class="mid" src="assets/abacus/bead-keep.png" alt="">
+      <img src="assets/abacus/bead-removed.png" alt="">
+    </div>
+    <h1>日界线算盘</h1>
+    <div class="daily-badge" id="dailyBadge">180° 日界线 · 每日同题</div>
+    <img class="divider-img" src="assets/ui/divider.png" alt="">
+    <p>每行右侧与每列底部标有目标和。用<strong>拨消珠</strong>去掉多余算珠，或用<strong>定留珠</strong>锁定必留算珠，使每行每列保留珠值之和精准平衡。</p>
+    <p class="small">所有谜题经双维逻辑校验确保<strong>唯一解、零猜谜</strong>；错拨 3 次算盘失衡失败。<br>键鼠：点按操作（右键反模式），方向键/WASD 移位，空格执行，M 切模式，H 提示，P 暂停。</p>
+    <div class="btnrow">
+      <button id="btnStart" class="btn gold" type="button">每日同题（3关）</button>
+      <button id="btnEndless" class="btn blue" type="button">无尽闯关</button>
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h1>算盘暂歇</h1>
+    <p id="pauseInfo">当前盘面已保持，随时继续推演。</p>
+    <div class="btnrow">
+      <button id="btnResume" class="btn" type="button">继续推演</button>
+      <button id="btnPauseRestart" class="btn gold" type="button">重开本局</button>
+    </div>
+  </div>
+</div>
+
+<div id="stageClear" class="overlay hidden">
+  <div class="panel">
+    <div class="art" aria-hidden="true">
+      <img class="mid" src="assets/ui/icon-trophy.png" alt="">
+    </div>
+    <h1 id="clearTitle">经纬平衡！</h1>
+    <div class="stars" id="clearStars">
+      <img src="assets/ui/star-on.png" alt="">
+      <img src="assets/ui/star-on.png" alt="">
+      <img src="assets/ui/star-on.png" alt="">
+    </div>
+    <p id="clearDetail">本关完成，行与列全部精准平衡。</p>
+    <div class="btnrow">
+      <button id="btnNextStage" class="btn" type="button">下一关</button>
+      <button id="btnClearRestart" class="btn blue" type="button">重玩本关</button>
+    </div>
+  </div>
+</div>
+
+<div id="over" class="overlay hidden">
+  <div class="panel">
+    <div class="art" aria-hidden="true">
+      <img class="mid" id="overArt" src="assets/abacus/bead-err.png" alt="">
+    </div>
+    <h1 id="overTitle">算盘失衡</h1>
+    <div class="stars hidden" id="overStars">
+      <img src="assets/ui/star-on.png" alt="">
+      <img src="assets/ui/star-on.png" alt="">
+      <img src="assets/ui/star-on.png" alt="">
+    </div>
+    <p id="finalScore">本局得分 0 · 最高 0</p>
+    <p class="small" id="overSub">错拨满 3 次，子午珠盘失衡。再来一局重理经纬！</p>
+    <div class="btnrow">
+      <button id="btnAgain" class="btn gold" type="button">再来一局</button>
+      <button id="btnOverEndless" class="btn blue" type="button">无尽闯关</button>
+    </div>
+    <div class="gl-back-wrap" style="display:block;width:100%;margin-top:8px;text-align:center">
+      <button type="button" class="btn red" onclick="glBackToLobby()">← 返回游戏大厅</button>
+    </div>
+  </div>
+</div>
+
+<div id="assetBank" class="hidden" aria-hidden="true">
+  <img id="imBeadActive" src="assets/abacus/bead-active.png" alt="">
+  <img id="imBeadKeep" src="assets/abacus/bead-keep.png" alt="">
+  <img id="imBeadRemoved" src="assets/abacus/bead-removed.png" alt="">
+  <img id="imBeadErr" src="assets/abacus/bead-err.png" alt="">
+  <img id="imBeadHint" src="assets/abacus/bead-hint.png" alt="">
+  <img id="imFrame" src="assets/ui/frame-border.png" alt="">
+  <img id="imStarOn" src="assets/ui/star-on.png" alt="">
+  <img id="imStarOff" src="assets/ui/star-off.png" alt="">
+  <img id="imSoundOn" src="assets/ui/icon-sound-on.png" alt="">
+  <img id="imSoundOff" src="assets/ui/icon-sound-off.png" alt="">
+  <img id="imTrophy" src="assets/ui/icon-trophy.png" alt="">
+  <audio id="sndElim" src="assets/audio/bead-elim.ogg" preload="auto"></audio>
+  <audio id="sndLock" src="assets/audio/bead-lock.ogg" preload="auto"></audio>
+  <audio id="sndBalance" src="assets/audio/balance.ogg" preload="auto"></audio>
+  <audio id="sndMistake" src="assets/audio/mistake.ogg" preload="auto"></audio>
+  <audio id="sndClear" src="assets/audio/clear.ogg" preload="auto"></audio>
+  <audio id="sndClick" src="assets/audio/click.ogg" preload="auto"></audio>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const BEST_KEY = 'gl_dateline-abacus_best';
+  const DAILY_KEY = 'gl_dateline-abacus_daily';
+  const MUTE_KEY = 'gl_dateline-abacus_mute';
+  const DAILY_STAGES = [
+    { size: 4, title: '晨钟 4×4' },
+    { size: 5, title: '正午 5×5' },
+    { size: 6, title: '子夜 6×6' }
+  ];
+
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const wrap = document.getElementById('wrap');
+
+  const elStageLabel = document.getElementById('stageLabel');
+  const elChipStage = document.getElementById('chipStage');
+  const elScore = document.getElementById('score');
+  const elBest = document.getElementById('best');
+  const elCombo = document.getElementById('combo');
+  const elLivesWrap = document.getElementById('livesWrap');
+  const elRibbon = document.getElementById('ribbon');
+  const elHintCount = document.getElementById('hintCount');
+  const elDailyBadge = document.getElementById('dailyBadge');
+
+  const btnStart = document.getElementById('btnStart');
+  const btnEndless = document.getElementById('btnEndless');
+  const btnPause = document.getElementById('btnPause');
+  const btnMute = document.getElementById('btnMute');
+  const iconMute = document.getElementById('iconMute');
+  const txtMute = document.getElementById('txtMute');
+  const btnRestart = document.getElementById('btnRestart');
+  const btnModeElim = document.getElementById('btnModeElim');
+  const btnModeKeep = document.getElementById('btnModeKeep');
+  const btnHint = document.getElementById('btnHint');
+  const btnResume = document.getElementById('btnResume');
+  const btnPauseRestart = document.getElementById('btnPauseRestart');
+  const btnNextStage = document.getElementById('btnNextStage');
+  const btnClearRestart = document.getElementById('btnClearRestart');
+  const btnAgain = document.getElementById('btnAgain');
+  const btnOverEndless = document.getElementById('btnOverEndless');
+
+  const ovStart = document.getElementById('start');
+  const ovPause = document.getElementById('pause');
+  const ovClear = document.getElementById('stageClear');
+  const ovOver = document.getElementById('over');
+  const elClearTitle = document.getElementById('clearTitle');
+  const elClearDetail = document.getElementById('clearDetail');
+  const elClearStars = document.getElementById('clearStars');
+  const elOverTitle = document.getElementById('overTitle');
+  const elOverArt = document.getElementById('overArt');
+  const elOverStars = document.getElementById('overStars');
+  const elFinalScore = document.getElementById('finalScore');
+  const elOverSub = document.getElementById('overSub');
+
+  function safeGet(k, def) {
+    try { const v = localStorage.getItem(k); return v === null ? def : v; } catch (e) { return def; }
+  }
+  function safeSet(k, v) {
+    try { localStorage.setItem(k, String(v)); } catch (e) {}
+  }
+
+  function todayStamp() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function hashStr(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a) >>> 0;
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---- Pure line-deduction solver: guarantees UNIQUE SOLUTION & zero guessing ----
+  function solveByLineDeduction(grid, rowT, colT, initState) {
+    const n = grid.length;
+    const st = initState
+      ? initState.map(row => row.slice())
+      : Array.from({ length: n }, () => new Array(n).fill(-1));
+    const full = (1 << n) - 1;
+    let firstForced = null;
+    let changed = true;
+
+    while (changed) {
+      changed = false;
+      for (let r = 0; r < n; r++) {
+        let allOn = full, allOff = full, cnt = 0;
+        for (let mask = 0; mask <= full; mask++) {
+          let ok = true, sum = 0;
+          for (let c = 0; c < n; c++) {
+            const bit = (mask >> c) & 1;
+            if (st[r][c] !== -1 && st[r][c] !== bit) { ok = false; break; }
+            if (bit) sum += grid[r][c];
+          }
+          if (ok && sum === rowT[r]) {
+            cnt++;
+            allOn &= mask;
+            allOff &= (~mask & full);
+          }
+        }
+        if (cnt === 0) return { solved: false, firstForced: null };
+        for (let c = 0; c < n; c++) {
+          if (st[r][c] === -1) {
+            if ((allOn >> c) & 1) {
+              st[r][c] = 1;
+              changed = true;
+              if (!firstForced) firstForced = { r, c, want: 1, axis: 'row', idx: r, target: rowT[r], ways: cnt };
+            } else if ((allOff >> c) & 1) {
+              st[r][c] = 0;
+              changed = true;
+              if (!firstForced) firstForced = { r, c, want: 0, axis: 'row', idx: r, target: rowT[r], ways: cnt };
+            }
+          }
+        }
+      }
+      for (let c = 0; c < n; c++) {
+        let allOn = full, allOff = full, cnt = 0;
+        for (let mask = 0; mask <= full; mask++) {
+          let ok = true, sum = 0;
+          for (let r = 0; r < n; r++) {
+            const bit = (mask >> r) & 1;
+            if (st[r][c] !== -1 && st[r][c] !== bit) { ok = false; break; }
+            if (bit) sum += grid[r][c];
+          }
+          if (ok && sum === colT[c]) {
+            cnt++;
+            allOn &= mask;
+            allOff &= (~mask & full);
+          }
+        }
+        if (cnt === 0) return { solved: false, firstForced: null };
+        for (let r = 0; r < n; r++) {
+          if (st[r][c] === -1) {
+            if ((allOn >> r) & 1) {
+              st[r][c] = 1;
+              changed = true;
+              if (!firstForced) firstForced = { r, c, want: 1, axis: 'col', idx: c, target: colT[c], ways: cnt };
+            } else if ((allOff >> r) & 1) {
+              st[r][c] = 0;
+              changed = true;
+              if (!firstForced) firstForced = { r, c, want: 0, axis: 'col', idx: c, target: colT[c], ways: cnt };
+            }
+          }
+        }
+      }
+    }
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (st[r][c] === -1) return { solved: false, firstForced };
+      }
+    }
+    return { solved: true, firstForced };
+  }
+
+  function generateUniquePuzzle(n, seed) {
+    const rng = mulberry32(seed);
+    for (let att = 0; att < 600; att++) {
+      const grid = [];
+      const sol = [];
+      for (let r = 0; r < n; r++) {
+        const gr = [], sr = [];
+        for (let c = 0; c < n; c++) {
+          gr.push(1 + Math.floor(rng() * 9));
+          sr.push(rng() < 0.56 ? 1 : 0);
+        }
+        grid.push(gr);
+        sol.push(sr);
+      }
+      let shapeOk = true;
+      for (let i = 0; i < n; i++) {
+        let rk = 0, ck = 0;
+        for (let j = 0; j < n; j++) {
+          rk += sol[i][j];
+          ck += sol[j][i];
+        }
+        if (rk === 0 || rk === n || ck === 0 || ck === n) { shapeOk = false; break; }
+      }
+      if (!shapeOk) continue;
+
+      const rowT = new Array(n).fill(0);
+      const colT = new Array(n).fill(0);
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (sol[r][c]) { rowT[r] += grid[r][c]; colT[c] += grid[r][c]; }
+        }
+      }
+      const res = solveByLineDeduction(grid, rowT, colT, null);
+      if (res.solved) {
+        return { n, seed, grid, sol, rowT, colT };
+      }
+    }
+    // Deterministic fallback guaranteed valid
+    const grid = [[4, 7, 2, 5], [8, 3, 6, 1], [5, 2, 9, 4], [3, 6, 1, 8]];
+    const sol = [[1, 0, 1, 0], [0, 1, 0, 1], [1, 1, 0, 0], [0, 0, 1, 1]];
+    return { n: 4, seed, grid, sol, rowT: [6, 4, 7, 9], colT: [9, 5, 3, 9] };
+  }
+
+  // ---- Assets (DOM img/audio elements so offline box auto-inlines 100% cleanly) ----
+  function $id(id) { return document.getElementById(id); }
+  const imgs = {
+    active: $id('imBeadActive'),
+    keep: $id('imBeadKeep'),
+    removed: $id('imBeadRemoved'),
+    err: $id('imBeadErr'),
+    hint: $id('imBeadHint'),
+    frame: $id('imFrame'),
+    starOn: $id('imStarOn'),
+    starOff: $id('imStarOff'),
+    soundOn: $id('imSoundOn'),
+    soundOff: $id('imSoundOff'),
+    trophy: $id('imTrophy')
+  };
+  const sfxPool = {
+    elim: $id('sndElim'),
+    lock: $id('sndLock'),
+    balance: $id('sndBalance'),
+    mistake: $id('sndMistake'),
+    clear: $id('sndClear'),
+    click: $id('sndClick')
+  };
+
+  let muted = safeGet(MUTE_KEY, '0') === '1';
+  function playSfx(name) {
+    if (muted) return;
+    const base = sfxPool[name];
+    if (!base) return;
+    try {
+      base.currentTime = 0;
+      base.volume = name === 'click' ? 0.45 : 0.72;
+      const p = base.play();
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (e) {}
+  }
+
+  function updateMuteUI() {
+    iconMute.src = muted ? imgs.soundOff.src : imgs.soundOn.src;
+    txtMute.textContent = muted ? '静音' : '音效';
+  }
+  updateMuteUI();
+
+  // ---- Game State ----
+  let best = parseInt(safeGet(BEST_KEY, '0'), 10) || 0;
+  let dailyDate = todayStamp();
+  let phase = 'start'; // 'start' | 'play' | 'pause' | 'clear' | 'over' | 'win'
+  let gameMode = 'daily'; // 'daily' | 'endless'
+  let stageIdx = 0; // 0..2 for daily, 0..inf for endless
+  let actionMode = 'elim'; // 'elim' | 'keep'
+  let score = 0;
+  let combo = 0;
+  let lives = 3;
+  let mistakesThisStage = 0;
+  let hintsLeft = 2;
+  let totalStars = 0;
+
+  let puzzle = null; // { n, seed, grid, sol, rowT, colT }
+  let cellState = []; // -1 pending, 0 removed, 1 kept
+  let rowBalanced = [];
+  let colBalanced = [];
+  let cursor = { r: 0, c: 0 };
+  let hintCell = null; // { r, c, want, timer }
+  let shakeMap = []; // 2D timer for error shake
+  let popMap = []; // 2D timer for pop/slide animation
+  let flashRows = []; // 1D timer for row balance glow
+  let flashCols = []; // 1D timer for col balance glow
+  let particles = [];
+  let floatTexts = [];
+  let layout = { size: 640, cell: 80, padL: 34, padT: 54, gap: 6, gridW: 400 };
+  let lastTs = 0;
+
+  function initStage(mode, idx, keepScore) {
+    gameMode = mode;
+    stageIdx = idx;
+    if (!keepScore) {
+      score = 0;
+      combo = 0;
+      totalStars = 0;
+      lives = 3;
+    } else {
+      lives = Math.min(3, lives + 1);
+    }
+    mistakesThisStage = 0;
+    hintsLeft = 2;
+    actionMode = 'elim';
+
+    let n, seed;
+    if (mode === 'daily') {
+      const cfg = DAILY_STAGES[Math.min(idx, DAILY_STAGES.length - 1)];
+      n = cfg.size;
+      seed = hashStr('IDL-' + dailyDate + '-S' + idx + '-N' + n);
+    } else {
+      n = idx === 0 ? 4 : (idx === 1 ? 5 : 6);
+      seed = hashStr('ENDLESS-' + dailyDate + '-' + idx + '-' + Math.floor(Math.random() * 999999));
+    }
+    puzzle = generateUniquePuzzle(n, seed);
+    resetBoardFromPuzzle();
+  }
+
+  function resetBoardFromPuzzle() {
+    const n = puzzle.n;
+    cellState = Array.from({ length: n }, () => new Array(n).fill(-1));
+    rowBalanced = new Array(n).fill(false);
+    colBalanced = new Array(n).fill(false);
+    shakeMap = Array.from({ length: n }, () => new Array(n).fill(0));
+    popMap = Array.from({ length: n }, () => new Array(n).fill(0));
+    flashRows = new Array(n).fill(0);
+    flashCols = new Array(n).fill(0);
+    particles = [];
+    floatTexts = [];
+    hintCell = null;
+    cursor = { r: 0, c: 0 };
+    updateUI();
+  }
+
+  function hideAllOverlays() {
+    ovStart.classList.add('hidden');
+    ovPause.classList.add('hidden');
+    ovClear.classList.add('hidden');
+    ovOver.classList.add('hidden');
+  }
+
+  function startNewGame(mode) {
+    playSfx('click');
+    if (window.glProgress) glProgress.clear();
+    dailyDate = todayStamp();
+    initStage(mode, 0, false);
+    phase = 'play';
+    hideAllOverlays();
+    setRibbon(mode === 'daily'
+      ? ('今日同题 ' + dailyDate + ' · 第 1/3 关（晨钟 4×4），拨消多余算珠使行列平衡')
+      : '无尽闯关 第 1 关（4×4），连续精准平衡冲击高分！');
+    updateUI();
+  }
+
+  function restartCurrentGame() {
+    playSfx('click');
+    if (window.glProgress) glProgress.clear();
+    initStage(gameMode, 0, false);
+    phase = 'play';
+    hideAllOverlays();
+    setRibbon('已重新整理算盘，祝你一鼓作气！');
+    updateUI();
+  }
+
+  function setRibbon(text) {
+    elRibbon.textContent = text;
+  }
+
+  function setMode(m) {
+    actionMode = m;
+    btnModeElim.classList.toggle('active', m === 'elim');
+    btnModeKeep.classList.toggle('active', m === 'keep');
+    playSfx('click');
+  }
+
+  function updateUI() {
+    if (gameMode === 'daily') {
+      const cfg = DAILY_STAGES[Math.min(stageIdx, DAILY_STAGES.length - 1)];
+      elChipStage.innerHTML = '每日 <b id="stageLabel">' + (stageIdx + 1) + '/3 · ' + cfg.title + '</b>';
+    } else {
+      elChipStage.innerHTML = '闯关 <b id="stageLabel">第 ' + (stageIdx + 1) + ' 关</b>';
+    }
+    elScore.textContent = String(score);
+    if (score > best) {
+      best = score;
+      safeSet(BEST_KEY, best);
+    }
+    elBest.textContent = String(best);
+    elCombo.textContent = 'x' + Math.max(1, Math.min(5, 1 + Math.floor(combo / 3)));
+    elHintCount.textContent = String(hintsLeft);
+    btnModeElim.classList.toggle('active', actionMode === 'elim');
+    btnModeKeep.classList.toggle('active', actionMode === 'keep');
+
+    const dots = elLivesWrap.querySelectorAll('.life-dot');
+    for (let i = 0; i < dots.length; i++) {
+      dots[i].classList.toggle('lost', i >= lives);
+    }
+
+    const doneDaily = safeGet(DAILY_KEY, '') === dailyDate;
+    elDailyBadge.textContent = '180° 日界线 · ' + dailyDate + (doneDaily ? '（今日已通关）' : ' · 每日同题');
+  }
+
+  function rowCurrentSum(r) {
+    let s = 0;
+    for (let c = 0; c < puzzle.n; c++) {
+      if (cellState[r][c] !== 0) s += puzzle.grid[r][c];
+    }
+    return s;
+  }
+  function colCurrentSum(c) {
+    let s = 0;
+    for (let r = 0; r < puzzle.n; r++) {
+      if (cellState[r][c] !== 0) s += puzzle.grid[r][c];
+    }
+    return s;
+  }
+
+  function cellCenter(r, c) {
+    return {
+      x: layout.padL + c * (layout.cell + layout.gap) + layout.cell * 0.5,
+      y: layout.padT + r * (layout.cell + layout.gap) + layout.cell * 0.5
+    };
+  }
+
+  function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 45 + Math.random() * 145;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        r: 2.2 + Math.random() * 3.2,
+        life: 0.45 + Math.random() * 0.3,
+        maxLife: 0.75,
+        color
+      });
+    }
+  }
+
+  function addFloatText(x, y, text, color) {
+    floatTexts.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+  }
+
+  function checkLineBalances() {
+    const n = puzzle.n;
+    let newlyBalanced = false;
+    for (let r = 0; r < n; r++) {
+      if (!rowBalanced[r] && rowCurrentSum(r) === puzzle.rowT[r]) {
+        // Verify all remaining non-removed cells in this row match solution
+        let exact = true;
+        for (let c = 0; c < n; c++) {
+          if (puzzle.sol[r][c] === 0 && cellState[r][c] !== 0) { exact = false; break; }
+        }
+        if (exact) {
+          rowBalanced[r] = true;
+          flashRows[r] = 0.75;
+          newlyBalanced = true;
+          for (let c = 0; c < n; c++) {
+            if (cellState[r][c] === -1) {
+              cellState[r][c] = 1;
+              popMap[r][c] = 0.35;
+            }
+          }
+          const pt = cellCenter(r, n - 1);
+          score += 50;
+          spawnParticles(pt.x + layout.cell * 0.6, pt.y, '#6ee7b7', 14);
+          addFloatText(pt.x, pt.y - 12, '行平衡 +50', '#6ee7b7');
+        }
+      }
+    }
+    for (let c = 0; c < n; c++) {
+      if (!colBalanced[c] && colCurrentSum(c) === puzzle.colT[c]) {
+        let exact = true;
+        for (let r = 0; r < n; r++) {
+          if (puzzle.sol[r][c] === 0 && cellState[r][c] !== 0) { exact = false; break; }
+        }
+        if (exact) {
+          colBalanced[c] = true;
+          flashCols[c] = 0.75;
+          newlyBalanced = true;
+          for (let r = 0; r < n; r++) {
+            if (cellState[r][c] === -1) {
+              cellState[r][c] = 1;
+              popMap[r][c] = 0.35;
+            }
+          }
+          const pt = cellCenter(n - 1, c);
+          score += 50;
+          spawnParticles(pt.x, pt.y + layout.cell * 0.6, '#fde047', 14);
+          addFloatText(pt.x, pt.y - 12, '列平衡 +50', '#fde047');
+        }
+      }
+    }
+    if (newlyBalanced) {
+      playSfx('balance');
+      // Cascade check in case auto-locked beads completed another line
+      checkAllSolved();
+    }
+  }
+
+  function isPuzzleComplete() {
+    const n = puzzle.n;
+    for (let r = 0; r < n; r++) {
+      if (rowCurrentSum(r) !== puzzle.rowT[r]) return false;
+    }
+    for (let c = 0; c < n; c++) {
+      if (colCurrentSum(c) !== puzzle.colT[c]) return false;
+    }
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const cur = cellState[r][c] === 0 ? 0 : 1;
+        if (cur !== puzzle.sol[r][c]) return false;
+      }
+    }
+    return true;
+  }
+
+  function checkAllSolved() {
+    if (phase !== 'play') return;
+    if (!isPuzzleComplete()) return;
+    // Mark all pending as kept
+    for (let r = 0; r < puzzle.n; r++) {
+      rowBalanced[r] = true;
+      colBalanced[r] = true;
+      for (let c = 0; c < puzzle.n; c++) {
+        if (cellState[r][c] === -1) cellState[r][c] = 1;
+      }
+    }
+    const stars = mistakesThisStage === 0 ? 3 : (mistakesThisStage === 1 ? 2 : 1);
+    const stageBonus = stars * 100 + puzzle.n * 30;
+    score += stageBonus;
+    totalStars += stars;
+    playSfx('clear');
+    updateUI();
+
+    if (gameMode === 'daily' && stageIdx >= DAILY_STAGES.length - 1) {
+      phase = 'win';
+      safeSet(DAILY_KEY, dailyDate);
+      if (window.glProgress) glProgress.save(true);
+      showEndOverlay(true, stars);
+    } else {
+      phase = 'clear';
+      elClearTitle.textContent = gameMode === 'daily'
+        ? ('第 ' + (stageIdx + 1) + '/3 关平衡通关！')
+        : ('第 ' + (stageIdx + 1) + ' 关平衡通关！');
+      elClearDetail.textContent = '本关获得 ' + stars + '★ · 通关奖 +' + stageBonus + ' 分 · 当前总分 ' + score;
+      renderStars(elClearStars, stars);
+      btnNextStage.textContent = gameMode === 'daily'
+        ? ('进入第 ' + (stageIdx + 2) + ' 关（' + DAILY_STAGES[stageIdx + 1].title + '）')
+        : ('进入第 ' + (stageIdx + 2) + ' 关');
+      ovClear.classList.remove('hidden');
+      if (window.glProgress) glProgress.save(true);
+    }
+  }
+
+  function renderStars(container, count) {
+    const list = container.querySelectorAll('img');
+    for (let i = 0; i < list.length; i++) {
+      list[i].src = i < count ? imgs.starOn.src : imgs.starOff.src;
+    }
+  }
+
+  function showEndOverlay(isWin, finalStars) {
+    hideAllOverlays();
+    if (isWin) {
+      elOverTitle.textContent = '今日日界线全通！';
+      elOverArt.src = imgs.trophy.src;
+      elOverStars.classList.remove('hidden');
+      renderStars(elOverStars, Math.max(1, Math.min(3, Math.round(totalStars / DAILY_STAGES.length))));
+      elFinalScore.textContent = '今日总分 ' + score + ' · 最高 ' + best + ' · 总星 ' + totalStars + '/9★';
+      elOverSub.textContent = dailyDate + ' 每日三关已全部平衡，可继续挑战无尽闯关！';
+      btnAgain.textContent = '重挑战今日题';
+    } else {
+      elOverTitle.textContent = '算盘失衡';
+      elOverArt.src = imgs.err.src;
+      elOverStars.classList.add('hidden');
+      elFinalScore.textContent = '本局得分 ' + score + ' · 最高 ' + best;
+      elOverSub.textContent = '错拨满 3 次，子午珠盘失衡。再来一局重理经纬！';
+      btnAgain.textContent = '再来一局';
+    }
+    ovOver.classList.remove('hidden');
+  }
+
+  function applyCellAction(r, c, mode) {
+    if (phase !== 'play' || !puzzle) return;
+    if (r < 0 || r >= puzzle.n || c < 0 || c >= puzzle.n) return;
+    cursor.r = r;
+    cursor.c = c;
+    if (cellState[r][c] !== -1) return;
+
+    const want = mode === 'elim' ? 0 : 1;
+    const truth = puzzle.sol[r][c];
+    const pt = cellCenter(r, c);
+
+    if (hintCell && hintCell.r === r && hintCell.c === c) hintCell = null;
+
+    if (want === truth) {
+      cellState[r][c] = want;
+      popMap[r][c] = 0.35;
+      combo++;
+      const mult = Math.max(1, Math.min(5, 1 + Math.floor((combo - 1) / 3)));
+      const pts = (want === 0 ? 20 : 15) * mult;
+      score += pts;
+      playSfx(want === 0 ? 'elim' : 'lock');
+      spawnParticles(pt.x, pt.y, want === 0 ? '#fbbf24' : '#34d399', 10);
+      addFloatText(pt.x, pt.y - 10, '+' + pts, want === 0 ? '#fde68a' : '#6ee7b7');
+      setRibbon(want === 0
+        ? ('精准拨消 (' + (r + 1) + '行' + (c + 1) + '列) 珠值 ' + puzzle.grid[r][c] + ' · +' + pts + ' 分')
+        : ('精准定珠 (' + (r + 1) + '行' + (c + 1) + '列) 珠值 ' + puzzle.grid[r][c] + ' · +' + pts + ' 分'));
+      checkLineBalances();
+      checkAllSolved();
+      updateUI();
+      if (phase === 'play' && window.glProgress) glProgress.save(true);
+    } else {
+      mistakesThisStage++;
+      lives--;
+      combo = 0;
+      shakeMap[r][c] = 0.45;
+      playSfx('mistake');
+      spawnParticles(pt.x, pt.y, '#ef4444', 12);
+      addFloatText(pt.x, pt.y - 10, '错拨 -1', '#fca5a5');
+      setRibbon(want === 0
+        ? ('此珠不可拨消！它是凑齐行列目标的关键算珠（剩余容错 ' + Math.max(0, lives) + '）')
+        : ('此珠不能留！保留它会导致行列超出目标（剩余容错 ' + Math.max(0, lives) + '）'));
+      updateUI();
+      if (lives <= 0) {
+        phase = 'over';
+        if (window.glProgress) glProgress.save(true);
+        showEndOverlay(false, 0);
+      } else if (window.glProgress) {
+        glProgress.save(true);
+      }
+    }
+  }
+
+  function triggerHint() {
+    if (phase !== 'play' || !puzzle) return;
+    if (hintsLeft <= 0) {
+      playSfx('mistake');
+      setRibbon('本关提示次数已用完，观察行/列差值一定能找出唯一突破口！');
+      return;
+    }
+    const res = solveByLineDeduction(puzzle.grid, puzzle.rowT, puzzle.colT, cellState);
+    if (!res.firstForced) {
+      setRibbon('当前所有算珠已推演完成！');
+      return;
+    }
+    hintsLeft--;
+    combo = 0;
+    const h = res.firstForced;
+    hintCell = { r: h.r, c: h.c, want: h.want, timer: 4.5 };
+    cursor.r = h.r;
+    cursor.c = h.c;
+    const axisName = h.axis === 'row' ? ('第 ' + (h.idx + 1) + ' 行') : ('第 ' + (h.idx + 1) + ' 列');
+    const actName = h.want === 0 ? '「拨消珠」' : '「定留珠」';
+    actionMode = h.want === 0 ? 'elim' : 'keep';
+    playSfx('click');
+    setRibbon('逻辑提示：' + axisName + '（目标 ' + h.target + '）的必经组合决定该高亮珠应执行' + actName);
+    updateUI();
+  }
+
+  function togglePause(forcePause) {
+    if (phase === 'play') {
+      phase = 'pause';
+      document.getElementById('pauseInfo').textContent = '当前得分 ' + score + ' · 剩余容错 ' + lives + '/3';
+      ovPause.classList.remove('hidden');
+      if (window.glProgress) glProgress.save(true);
+    } else if (phase === 'pause' && !forcePause) {
+      phase = 'play';
+      ovPause.classList.add('hidden');
+    }
+  }
+
+  // ---- Canvas Sizing & Rendering ----
+  function fitCanvas() {
+    const w = Math.max(260, wrap.clientWidth - 8);
+    const h = Math.max(260, wrap.clientHeight - 6);
+    const side = Math.floor(Math.min(w, h, 620));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.style.width = side + 'px';
+    cv.style.height = side + 'px';
+    cv.width = Math.round(side * dpr);
+    cv.height = Math.round(side * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    layout.size = side;
+    recalcGridLayout();
+  }
+
+  function recalcGridLayout() {
+    const n = puzzle ? puzzle.n : 4;
+    const s = layout.size;
+    const margin = Math.max(18, Math.floor(s * 0.048));
+    const topHeader = Math.max(38, Math.floor(s * 0.088));
+    const avail = s - margin * 2 - topHeader + margin * 0.45;
+    // Grid has n bead cells + 1 target plaque cell in each axis
+    const gap = Math.max(4, Math.floor(s * 0.012));
+    const cell = Math.floor((Math.min(s - margin * 2, s - topHeader - margin) - gap * n) / (n + 1));
+    const totalW = cell * (n + 1) + gap * n;
+    layout.cell = cell;
+    layout.gap = gap;
+    layout.padL = Math.floor((s - totalW) * 0.5);
+    layout.padT = Math.floor(topHeader + (s - topHeader - margin - totalW) * 0.5);
+    layout.gridW = cell * n + gap * (n - 1);
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function render(dt) {
+    const s = layout.size;
+    ctx.clearRect(0, 0, s, s);
+
+    // Rosewood abacus board base
+    const bgGrad = ctx.createLinearGradient(0, 0, s, s);
+    bgGrad.addColorStop(0, '#2c1a0e');
+    bgGrad.addColorStop(0.5, '#1e120a');
+    bgGrad.addColorStop(1, '#141a24');
+    ctx.fillStyle = bgGrad;
+    roundRect(0, 0, s, s, 14);
+    ctx.fill();
+
+    // Subtle brass inner frame
+    ctx.strokeStyle = 'rgba(245,198,108,0.45)';
+    ctx.lineWidth = 2.5;
+    roundRect(7, 7, s - 14, s - 14, 10);
+    ctx.stroke();
+
+    // Top meridian bar label
+    ctx.fillStyle = '#f5d08a';
+    ctx.font = '700 ' + Math.max(12, Math.floor(s * 0.025)) + 'px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const headerText = gameMode === 'daily'
+      ? ('180° 日界线 · ' + dailyDate + ' · 每日同题')
+      : ('180° 日界线 · 无尽越洋 第 ' + (stageIdx + 1) + ' 关');
+    ctx.fillText(headerText, s * 0.5, Math.max(22, layout.padT * 0.46));
+
+    // Decorative corner border stamps using real asset
+    if (imgs.frame && imgs.frame.complete && imgs.frame.naturalWidth > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.25;
+      ctx.drawImage(imgs.frame, 10, 10, 26, 26);
+      ctx.drawImage(imgs.frame, s - 36, 10, 26, 26);
+      ctx.drawImage(imgs.frame, 10, s - 36, 26, 26);
+      ctx.drawImage(imgs.frame, s - 36, s - 36, 26, 26);
+      ctx.restore();
+    }
+
+    if (!puzzle) return;
+    const n = puzzle.n;
+    recalcGridLayout();
+    const cell = layout.cell;
+    const gap = layout.gap;
+    const padL = layout.padL;
+    const padT = layout.padT;
+    const gridW = layout.gridW;
+
+    // Abacus inner sunken tray
+    ctx.fillStyle = 'rgba(10,6,3,0.58)';
+    roundRect(padL - 8, padT - 8, gridW + 16, gridW + 16, 12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(217,154,67,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Horizontal bamboo/brass abacus rods
+    for (let r = 0; r < n; r++) {
+      const cy = padT + r * (cell + gap) + cell * 0.5;
+      const rodGrad = ctx.createLinearGradient(0, cy - 3, 0, cy + 3);
+      rodGrad.addColorStop(0, rowBalanced[r] ? '#34d399' : '#b4833e');
+      rodGrad.addColorStop(0.5, rowBalanced[r] ? '#a7f3d0' : '#f3d08b');
+      rodGrad.addColorStop(1, rowBalanced[r] ? '#065f46' : '#5e3d17');
+      ctx.fillStyle = rodGrad;
+      ctx.fillRect(padL - 4, cy - 2.5, gridW + 8, 5);
+    }
+
+    // Vertical 180° International Date Line Meridian Beam (center)
+    const midX = padL + gridW * 0.5;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251,191,36,0.42)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(midX, padT - 8);
+    ctx.lineTo(midX, padT + gridW + 8);
+    ctx.stroke();
+    ctx.restore();
+
+    // Highlight balanced row/col flash bands
+    for (let r = 0; r < n; r++) {
+      if (flashRows[r] > 0) {
+        flashRows[r] = Math.max(0, flashRows[r] - dt);
+        ctx.fillStyle = 'rgba(52,211,153,' + (flashRows[r] * 0.28).toFixed(3) + ')';
+        roundRect(padL - 4, padT + r * (cell + gap), gridW + 8, cell, 8);
+        ctx.fill();
+      }
+    }
+    for (let c = 0; c < n; c++) {
+      if (flashCols[c] > 0) {
+        flashCols[c] = Math.max(0, flashCols[c] - dt);
+        ctx.fillStyle = 'rgba(253,224,71,' + (flashCols[c] * 0.25).toFixed(3) + ')';
+        roundRect(padL + c * (cell + gap), padT - 4, cell, gridW + 8, 8);
+        ctx.fill();
+      }
+    }
+
+    // Update hint timer
+    if (hintCell) {
+      hintCell.timer -= dt;
+      if (hintCell.timer <= 0) hintCell = null;
+    }
+
+    // Draw beads
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const bx = padL + c * (cell + gap);
+        const by = padT + r * (cell + gap);
+        const st = cellState[r][c];
+
+        if (shakeMap[r][c] > 0) shakeMap[r][c] = Math.max(0, shakeMap[r][c] - dt);
+        if (popMap[r][c] > 0) popMap[r][c] = Math.max(0, popMap[r][c] - dt);
+
+        let ox = 0;
+        let scale = 1;
+        if (shakeMap[r][c] > 0) {
+          ox = Math.sin(shakeMap[r][c] * 58) * 6;
+        }
+        if (popMap[r][c] > 0) {
+          scale = 1 + Math.sin((popMap[r][c] / 0.35) * Math.PI) * 0.14;
+        }
+
+        const isHint = hintCell && hintCell.r === r && hintCell.c === c;
+        const isCursor = cursor.r === r && cursor.c === c && phase === 'play';
+
+        ctx.save();
+        ctx.translate(bx + cell * 0.5 + ox, by + cell * 0.5);
+        ctx.scale(scale, scale);
+
+        let sprite = imgs.active;
+        let alpha = 1;
+        if (shakeMap[r][c] > 0) {
+          sprite = imgs.err;
+        } else if (st === 1) {
+          sprite = imgs.keep;
+        } else if (st === 0) {
+          sprite = imgs.removed;
+          alpha = 0.34;
+        } else if (isHint) {
+          sprite = imgs.hint;
+        }
+
+        const beadSize = cell * (st === 0 ? 0.68 : 0.88);
+        ctx.globalAlpha = alpha;
+        if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+          ctx.drawImage(sprite, -beadSize * 0.5, -beadSize * 0.5, beadSize, beadSize);
+        } else {
+          ctx.fillStyle = st === 1 ? '#10b981' : (st === 0 ? '#374151' : '#e2e8f0');
+          ctx.beginPath();
+          ctx.arc(0, 0, beadSize * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Numeral engraved on bead
+        const val = String(puzzle.grid[r][c]);
+        const fontPx = Math.max(15, Math.floor(cell * (st === 0 ? 0.32 : 0.44)));
+        ctx.font = '800 ' + fontPx + 'px "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (st === 0) {
+          ctx.fillStyle = 'rgba(226,232,240,0.42)';
+          ctx.fillText(val, 0, 1);
+          // Subtle diagonal slash for removed bead
+          ctx.strokeStyle = 'rgba(248,113,113,0.55)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-beadSize * 0.28, -beadSize * 0.28);
+          ctx.lineTo(beadSize * 0.28, beadSize * 0.28);
+          ctx.stroke();
+        } else {
+          // Dark outline for high legibility on all chip sprites
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = st === 1 ? 'rgba(6,44,32,0.88)' : 'rgba(15,23,42,0.85)';
+          ctx.strokeText(val, 0, 1);
+          ctx.fillStyle = st === 1 ? '#ecfdf5' : '#fffbeb';
+          ctx.fillText(val, 0, 1);
+        }
+
+        // Hint pulsing ring
+        if (isHint) {
+          const pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.01);
+          ctx.strokeStyle = 'rgba(56,189,248,' + pulse.toFixed(2) + ')';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, cell * 0.47, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Keyboard/focus cursor reticle
+        if (isCursor) {
+          ctx.strokeStyle = actionMode === 'elim' ? '#fbbf24' : '#6ee7b7';
+          ctx.lineWidth = 2.5;
+          roundRect(-cell * 0.48, -cell * 0.48, cell * 0.96, cell * 0.96, 10);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // Row Target Plaques (Right column)
+    const txBase = padL + gridW + gap;
+    for (let r = 0; r < n; r++) {
+      const ty = padT + r * (cell + gap);
+      const cur = rowCurrentSum(r);
+      const tar = puzzle.rowT[r];
+      drawPlaque(txBase, ty, cell, cell, tar, cur, rowBalanced[r]);
+    }
+
+    // Column Target Plaques (Bottom row)
+    const tyBase = padT + gridW + gap;
+    for (let c = 0; c < n; c++) {
+      const tx = padL + c * (cell + gap);
+      const cur = colCurrentSum(c);
+      const tar = puzzle.colT[c];
+      drawPlaque(tx, tyBase, cell, cell, tar, cur, colBalanced[c]);
+    }
+
+    // Bottom-right corner medallion (Balance progress)
+    const balCount = rowBalanced.filter(Boolean).length + colBalanced.filter(Boolean).length;
+    const totalLines = n * 2;
+    ctx.save();
+    ctx.fillStyle = 'rgba(30,20,12,0.92)';
+    roundRect(txBase + 2, tyBase + 2, cell - 4, cell - 4, 10);
+    ctx.fill();
+    ctx.strokeStyle = balCount === totalLines ? '#34d399' : 'rgba(245,198,108,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = balCount === totalLines ? '#6ee7b7' : '#fcd34d';
+    ctx.font = '700 ' + Math.max(11, Math.floor(cell * 0.24)) + 'px "Segoe UI","PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(balCount + '/' + totalLines, txBase + cell * 0.5, tyBase + cell * 0.38);
+    ctx.fillStyle = '#d6b67d';
+    ctx.font = '600 ' + Math.max(10, Math.floor(cell * 0.19)) + 'px "Segoe UI","PingFang SC",sans-serif';
+    ctx.fillText('已平衡', txBase + cell * 0.5, tyBase + cell * 0.68);
+    ctx.restore();
+
+    // Update & render particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 260 * dt;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Update & render floating score texts
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const f = floatTexts[i];
+      f.life -= dt;
+      if (f.life <= 0) { floatTexts.splice(i, 1); continue; }
+      f.y -= 36 * dt;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life / f.maxLife * 1.4));
+      ctx.font = '800 15px "Segoe UI","PingFang SC",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.restore();
+    }
+  }
+
+  function drawPlaque(x, y, w, h, target, cur, balanced) {
+    ctx.save();
+    const grad = ctx.createLinearGradient(x, y, x, y + h);
+    if (balanced) {
+      grad.addColorStop(0, '#065f46');
+      grad.addColorStop(1, '#064e3b');
+    } else {
+      grad.addColorStop(0, '#3a2413');
+      grad.addColorStop(1, '#24150a');
+    }
+    ctx.fillStyle = grad;
+    roundRect(x + 2, y + 2, w - 4, h - 4, 10);
+    ctx.fill();
+    ctx.strokeStyle = balanced ? '#34d399' : 'rgba(245,198,108,0.5)';
+    ctx.lineWidth = balanced ? 2 : 1.3;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = balanced ? '#a7f3d0' : '#fef3c7';
+    ctx.font = '800 ' + Math.max(15, Math.floor(w * 0.36)) + 'px "Segoe UI","PingFang SC",sans-serif';
+    ctx.fillText(String(target), x + w * 0.5, y + h * 0.39);
+
+    const diff = cur - target;
+    ctx.font = '600 ' + Math.max(10, Math.floor(w * 0.2)) + 'px "Segoe UI","PingFang SC",sans-serif';
+    if (balanced) {
+      ctx.fillStyle = '#6ee7b7';
+      ctx.fillText('✓ 平衡', x + w * 0.5, y + h * 0.74);
+    } else {
+      ctx.fillStyle = diff > 0 ? '#fbbf24' : '#fca5a5';
+      ctx.fillText('余 ' + cur, x + w * 0.5, y + h * 0.74);
+    }
+    ctx.restore();
+  }
+
+  function loop(ts) {
+    const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.05) : 0.016;
+    lastTs = ts;
+    render(phase === 'pause' ? 0 : dt);
+    requestAnimationFrame(loop);
+  }
+
+  // ---- Input Handling ----
+  function pickCellFromPoint(clientX, clientY) {
+    if (!puzzle) return null;
+    const rect = cv.getBoundingClientRect();
+    const x = (clientX - rect.left) * (layout.size / rect.width);
+    const y = (clientY - rect.top) * (layout.size / rect.height);
+    const step = layout.cell + layout.gap;
+    const c = Math.floor((x - layout.padL) / step);
+    const r = Math.floor((y - layout.padT) / step);
+    if (r < 0 || r >= puzzle.n || c < 0 || c >= puzzle.n) return null;
+    const inX = (x - layout.padL) - c * step;
+    const inY = (y - layout.padT) - r * step;
+    if (inX > layout.cell || inY > layout.cell) return null;
+    return { r, c };
+  }
+
+  cv.addEventListener('pointerdown', function (e) {
+    if (phase !== 'play') return;
+    const hit = pickCellFromPoint(e.clientX, e.clientY);
+    if (!hit) return;
+    if (e.button === 2) {
+      applyCellAction(hit.r, hit.c, actionMode === 'elim' ? 'keep' : 'elim');
+    } else {
+      applyCellAction(hit.r, hit.c, actionMode);
+    }
+  });
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  window.addEventListener('keydown', function (e) {
+    const k = e.key;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Spacebar'].indexOf(k) >= 0) {
+      e.preventDefault();
+    }
+    if (k === 'p' || k === 'P' || k === 'Escape') {
+      if (phase === 'play' || phase === 'pause') togglePause(false);
+      return;
+    }
+    if (phase === 'start' && (k === 'Enter' || k === ' ')) {
+      startNewGame('daily');
+      return;
+    }
+    if (phase !== 'play' || !puzzle) return;
+    const n = puzzle.n;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') { cursor.r = (cursor.r + n - 1) % n; }
+    else if (k === 'ArrowDown' || k === 's' || k === 'S') { cursor.r = (cursor.r + 1) % n; }
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { cursor.c = (cursor.c + n - 1) % n; }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { cursor.c = (cursor.c + 1) % n; }
+    else if (k === ' ' || k === 'Enter') { applyCellAction(cursor.r, cursor.c, actionMode); }
+    else if (k === 'x' || k === 'X') { applyCellAction(cursor.r, cursor.c, 'elim'); }
+    else if (k === 'z' || k === 'Z' || k === 'k' || k === 'K') { applyCellAction(cursor.r, cursor.c, 'keep'); }
+    else if (k === 'm' || k === 'M') { setMode(actionMode === 'elim' ? 'keep' : 'elim'); }
+    else if (k === 'h' || k === 'H') { triggerHint(); }
+    else if (k === 'r' || k === 'R') { restartCurrentGame(); }
+  });
+
+  // ---- Buttons ----
+  btnStart.onclick = function () { startNewGame('daily'); };
+  btnEndless.onclick = function () { startNewGame('endless'); };
+  btnPause.onclick = function () { playSfx('click'); togglePause(false); };
+  btnResume.onclick = function () { playSfx('click'); togglePause(false); };
+  btnPauseRestart.onclick = restartCurrentGame;
+  btnRestart.onclick = restartCurrentGame;
+  btnModeElim.onclick = function () { setMode('elim'); };
+  btnModeKeep.onclick = function () { setMode('keep'); };
+  btnHint.onclick = triggerHint;
+  btnMute.onclick = function () {
+    muted = !muted;
+    safeSet(MUTE_KEY, muted ? '1' : '0');
+    updateMuteUI();
+    if (!muted) playSfx('click');
+  };
+  btnNextStage.onclick = function () {
+    playSfx('click');
+    ovClear.classList.add('hidden');
+    initStage(gameMode, stageIdx + 1, true);
+    phase = 'play';
+    setRibbon(gameMode === 'daily'
+      ? ('每日同题 第 ' + (stageIdx + 1) + '/3 关（' + DAILY_STAGES[stageIdx].title + '），继续平衡算盘！')
+      : ('无尽闯关 第 ' + (stageIdx + 1) + ' 关，容错已恢复！'));
+    updateUI();
+    if (window.glProgress) glProgress.save(true);
+  };
+  btnClearRestart.onclick = function () {
+    playSfx('click');
+    ovClear.classList.add('hidden');
+    initStage(gameMode, stageIdx, false);
+    phase = 'play';
+    updateUI();
+  };
+  btnAgain.onclick = function () { startNewGame(gameMode); };
+  btnOverEndless.onclick = function () { startNewGame('endless'); };
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' && phase === 'play') togglePause(true);
+  });
+  window.addEventListener('blur', function () {
+    if (phase === 'play') togglePause(true);
+  });
+  window.addEventListener('resize', fitCanvas);
+
+  // ---- gl-progress:v1 adapter (3.8) ----
+  // 开始/菜单返回 null（不覆写旧档），结算(over/win)返回 false（清档），进行中/暂停/过关返回纯数据快照
+  if (window.glProgress) {
+    glProgress.bind({
+      snapshot: function () {
+        if (phase === 'start') return null;
+        if (phase === 'over' || phase === 'win') return false;
+        if (!puzzle) return null;
+        return {
+          v: 1,
+          gameMode: gameMode,
+          dailyDate: dailyDate,
+          stageIdx: stageIdx,
+          score: score,
+          combo: combo,
+          lives: lives,
+          mistakesThisStage: mistakesThisStage,
+          hintsLeft: hintsLeft,
+          totalStars: totalStars,
+          actionMode: actionMode,
+          puzzle: puzzle,
+          cellState: cellState,
+          rowBalanced: rowBalanced,
+          colBalanced: colBalanced
+        };
+      },
+      restore: function (d) {
+        if (!d || d.v !== 1 || !d.puzzle || !Array.isArray(d.puzzle.grid) || !Array.isArray(d.cellState)) return;
+        const n = d.puzzle.grid.length;
+        if (n < 4 || n > 6 || d.cellState.length !== n) return;
+        gameMode = d.gameMode === 'endless' ? 'endless' : 'daily';
+        dailyDate = typeof d.dailyDate === 'string' ? d.dailyDate : todayStamp();
+        stageIdx = typeof d.stageIdx === 'number' ? Math.max(0, d.stageIdx) : 0;
+        score = typeof d.score === 'number' && isFinite(d.score) ? d.score : 0;
+        combo = typeof d.combo === 'number' ? Math.max(0, d.combo) : 0;
+        lives = typeof d.lives === 'number' ? Math.max(1, Math.min(3, d.lives)) : 3;
+        mistakesThisStage = typeof d.mistakesThisStage === 'number' ? d.mistakesThisStage : 0;
+        hintsLeft = typeof d.hintsLeft === 'number' ? d.hintsLeft : 2;
+        totalStars = typeof d.totalStars === 'number' ? d.totalStars : 0;
+        actionMode = d.actionMode === 'keep' ? 'keep' : 'elim';
+        puzzle = d.puzzle;
+        cellState = d.cellState.map(row => row.slice());
+        rowBalanced = Array.isArray(d.rowBalanced) && d.rowBalanced.length === n ? d.rowBalanced.slice() : new Array(n).fill(false);
+        colBalanced = Array.isArray(d.colBalanced) && d.colBalanced.length === n ? d.colBalanced.slice() : new Array(n).fill(false);
+        shakeMap = Array.from({ length: n }, () => new Array(n).fill(0));
+        popMap = Array.from({ length: n }, () => new Array(n).fill(0));
+        flashRows = new Array(n).fill(0);
+        flashCols = new Array(n).fill(0);
+        particles = [];
+        floatTexts = [];
+        hintCell = null;
+        cursor = { r: 0, c: 0 };
+        phase = 'play';
+        hideAllOverlays();
+        setRibbon('已恢复上次算盘进度，继续平衡经纬！');
+        recalcGridLayout();
+        updateUI();
+      },
+      summary: function () {
+        const tag = gameMode === 'daily' ? ('每日' + (stageIdx + 1) + '/3') : ('第' + (stageIdx + 1) + '关');
+        return tag + ' · ' + score + '分';
+      }
+    });
+  }
+
+  // Initial preview puzzle behind start screen
+  initStage('daily', 0, false);
+  phase = 'start';
+  fitCanvas();
+  updateUI();
+  requestAnimationFrame(loop);
+})();
+</script>
+<!-- gl-back-lobby:v1 返回游戏大厅统一出口（勿删本段） -->
+<a id="gl-back-lobby" href="../" title="返回游戏大厅" aria-label="返回游戏大厅" style="position:fixed;top:8px;left:8px;z-index:2147483000;display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(15,23,42,.72);color:#fff;font:600 12px/1.4 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);text-decoration:none;white-space:nowrap;cursor:pointer">← 返回游戏大厅</a>
+<script>
+/* gl-back-lobby:v1 —— 返回游戏大厅统一出口。
+   宿主是游戏大厅窗口（iframe）或离线游戏盒时交给宿主关闭游戏；
+   独立页面（站点 / 静态大厅）则回到大厅所在目录。
+   静态大厅用 ?from=lobby 进游戏时，大厅首页在 games/ 的上一级，故走 ../../。 */
+(function () {
+  function lobbyTarget() {
+    try {
+      if (/[?&]from=lobby/.test(location.search || '')) return '../../';
+    } catch (e) {}
+    return '../';
+  }
+  function backToLobby() {
+    try {
+      var w = window.parent;
+      if (w && w !== window) {
+        var fn = null;
+        try {
+          if (typeof w.closeGame === 'function') fn = 'closeGame';
+          else if (typeof w.backToMenu === 'function') fn = 'backToMenu';
+          else if (typeof w.backToLobby === 'function') fn = 'backToLobby';
+        } catch (e) {}
+        if (fn) {
+          try { w[fn](); return; } catch (e2) {}
+        }
+        try { w.postMessage({ type: 'gl:back-to-lobby' }, '*'); } catch (e3) {}
+        setTimeout(function () { location.href = lobbyTarget(); }, 400);
+        return;
+      }
+    } catch (e) {}
+    location.href = lobbyTarget();
+  }
+  var el = document.getElementById('gl-back-lobby');
+  if (el) el.addEventListener('click', function (e) { e.preventDefault(); backToLobby(); });
+  window.glBackToLobby = backToLobby;
+})();
+</script>
+<!-- /gl-back-lobby:v1 -->
+</body>
+</html>
