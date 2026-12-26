@@ -161,7 +161,7 @@ games/catch-star/
 ```
 gamelobby/
 ├── index.html              # 静态大厅（内联游戏清单）
-├── games/                  # 32 款游戏，每款一个目录
+├── games/                  # 33 款游戏，每款一个目录
 │   ├── tetris/
 │   │   ├── index.html      # 自包含游戏
 │   │   └── game.json       # 元数据
